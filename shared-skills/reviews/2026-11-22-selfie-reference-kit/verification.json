@@ -1,0 +1,35 @@
+{
+  "date": "2026-11-22",
+  "skill": "/root/Claude/shared-skills/selfie-reference-kit/SKILL.md",
+  "board_url": "https://miro.com/app/board/uXjVELW-jlA=/",
+  "frames": {
+    "flow": "3458764691213774747",
+    "status": "3458764691213774748"
+  },
+  "diagram_id": "3458764691213774749",
+  "tests": {
+    "offline_intake": "5 passed",
+    "synthetic_photo_count": 50,
+    "skill_structure": "valid",
+    "references": "resolved",
+    "real_photo_generation": "not_run_waiting_for_current_photos"
+  },
+  "installation": {
+    "claude_link": "/root/.claude/skills/selfie-reference-kit",
+    "codex_link": "/root/.codex/skills/selfie-reference-kit",
+    "same_source_checked": true,
+    "fresh_session_discovery": "not_verified"
+  },
+  "miro": {
+    "created": 31,
+    "creation_failed_items": [],
+    "update_failed_items": [],
+    "read_back": true,
+    "read_back_item_count": 29,
+    "read_back_skipped_count": 10,
+    "read_back_message": "Read 29 managed + 0 foreign items, 10 connectors left out because an end is not in this read, 1 carrying rendered bounds (selected 3 of 3 requested widgets)"
+  },
+  "existing_task": "t_99f95f6887",
+  "pult_written": false,
+  "registry_updated": true
+}

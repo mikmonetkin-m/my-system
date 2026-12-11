@@ -1,0 +1,75 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pack", "reference_analysis", "prompts"],
+  "properties": {
+    "pack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["topic", "mode", "count", "id_prefix", "aspect", "language", "author", "note"],
+      "properties": {
+        "topic": {"type": "string"},
+        "mode": {"type": "string", "enum": ["topic", "references"]},
+        "count": {"type": "integer"},
+        "id_prefix": {"type": "string"},
+        "aspect": {"type": "string"},
+        "language": {"type": "string", "enum": ["ru", "en"]},
+        "author": {"type": "string"},
+        "note": {"type": "string"}
+      }
+    },
+    "reference_analysis": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "observed_scene", "visual_hook", "keep", "change"],
+        "properties": {
+          "id": {"type": "string"},
+          "observed_scene": {"type": "string"},
+          "visual_hook": {"type": "string"},
+          "keep": {"type": "string"},
+          "change": {"type": "string"}
+        }
+      }
+    },
+    "prompts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title_ru", "hook_ru", "category", "framing", "reference_ids", "face_profile", "prompt", "pin_prompt_ru"],
+        "properties": {
+          "id": {"type": "string"},
+          "title_ru": {"type": "string"},
+          "hook_ru": {"type": "string"},
+          "category": {"type": "string"},
+          "framing": {"type": "string"},
+          "reference_ids": {"type": "array", "items": {"type": "string"}},
+          "face_profile": {
+            "anyOf": [
+              {"type": "null"},
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["age", "outline_jaw", "eyes", "nose", "lips", "brows", "hair", "detail"],
+                "properties": {
+                  "age": {"type": "integer"},
+                  "outline_jaw": {"type": "string"},
+                  "eyes": {"type": "string"},
+                  "nose": {"type": "string"},
+                  "lips": {"type": "string"},
+                  "brows": {"type": "string"},
+                  "hair": {"type": "string"},
+                  "detail": {"type": "string"}
+                }
+              }
+            ]
+          },
+          "prompt": {"type": "string"},
+          "pin_prompt_ru": {"type": "string"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "status": "draft_examples_not_a_publication_queue",
+  "created": "2026-11-05",
+  "recipes_policy": "Редкое дополнение; количество рецептурных примеров здесь не задаёт долю публикаций.",
+  "examples": [
+    {
+      "id": "REF-1-phrases",
+      "reference_number": 1,
+      "topic": "Как отказать без длинных оправданий",
+      "format": "Маша объясняет",
+      "brand_mode": "small_masha_pointing",
+      "goal": "max_transition",
+      "pin_contains": [
+        "3 фразы отказа с короткими бытовыми ситуациями",
+        "узнаваемая рисованная Маша по эталону B"
+      ],
+      "max_contains": [
+        "12 фраз для просьб, отказа и сложного разговора",
+        "пояснение к каждой фразе"
+      ],
+      "incremental_value": "Ещё 9 формулировок и пояснения ко всем 12.",
+      "cta": "Все 12 фраз — у меня в MAX",
+      "max_draft_path": "/root/Claude/launch-planner/max/посты/001_12_фраз.txt",
+      "max_status": "draft_exists_publication_unconfirmed",
+      "destination_url": null,
+      "ready_for_upload": false
+    },
+    {
+      "id": "REF-2-humour",
+      "reference_number": 2,
+      "topic": "Планы были грандиозные. Потом я села на минутку",
+      "format": "Маша шутит",
+      "brand_mode": "hero_masha",
+      "goal": "save_or_share",
+      "pin_contains": [
+        "собственная комическая сцена взрослой Маши",
+        "смешная развязка целиком на картинке"
+      ],
+      "max_contains": null,
+      "incremental_value": null,
+      "cta": "Перешли подруге",
+      "max_status": "not_required_for_this_goal",
+      "destination_url": null,
+      "ready_for_upload": false
+    },
+    {
+      "id": "REF-3-snacks",
+      "reference_number": 3,
+      "topic": "До ужина далеко: что можно собрать на перекус",
+      "format": "Маша объясняет",
+      "brand_mode": "small_masha_pointing",
+      "goal": "max_transition",
+      "pin_contains": [
+        "3 примера сочетаний обычных продуктов",
+        "понятные изображения и короткие подписи"
+      ],
+      "max_contains": [
+        "7 вариантов перекусов с ингредиентами и сборкой",
+        "замены по вкусу и доступности",
+        "общий список продуктов"
+      ],
+      "incremental_value": "Раскрытые примеры и четыре дополнительных варианта, без обещаний омоложения или снижения веса.",
+      "cta": "Все 7 вариантов — у меня в MAX",
+      "max_draft_path": null,
+      "max_status": "needs_content",
+      "claim_review": "Проверять пищевые/медицинские свойства, если они добавятся. Нейтральные сочетания не называть лечебной диетой.",
+      "destination_url": null,
+      "ready_for_upload": false
+    },
+    {
+      "id": "REF-4-salads",
+      "reference_number": 4,
+      "topic": "Три салата, когда долго готовить не хочется",
+      "format": "Шпаргалка от Маши",
+      "brand_mode": "brand_signature_or_small_masha",
+      "goal": "max_transition",
+      "pin_contains": [
+        "3 блюда и основные сочетания ингредиентов",
+        "время только после проверки и с оговоркой о готовых продуктах"
+      ],
+      "max_contains": [
+        "полные рецепты трёх блюд с пина",
+        "ещё пять дополнительных рецептов",
+        "итого 8 полных рецептов: порции, количества, шаги и время"
+      ],
+      "incremental_value": "Полные инструкции плюс ровно пять новых вариантов.",
+      "cta": "Ещё 5 салатов — у меня в MAX",
+      "max_draft_path": null,
+      "max_status": "needs_content",
+      "claim_review": "Количество и время проверить. Не выдавать AI-фото за приготовленный и проверенный автором результат.",
+      "destination_url": null,
+      "ready_for_upload": false
+    },
+    {
+      "id": "REF-5-habits",
+      "reference_number": 5,
+      "topic": "Привычки для себя: выбрать один посильный шаг",
+      "format": "Маша объясняет",
+      "brand_mode": "same_masha_without_body_transformation",
+      "goal": "max_transition",
+      "pin_contains": [
+        "3 конкретных небольших действия в обычном дне",
+        "краткий пример, как уменьшить действие под свои условия"
+      ],
+      "max_contains": [
+        "лист наблюдений на 7 дней",
+        "по одному примеру и альтернативе для каждого дня",
+        "объяснение, как выбрать один шаг и оценить удобство"
+      ],
+      "incremental_value": "Практический лист и варианты применения, без гарантии похудения.",
+      "cta": "План на 7 дней — у меня в MAX",
+      "max_draft_path": null,
+      "max_status": "needs_content",
+      "claim_review": "Если добавлены питание, сон, вес, гормоны и здоровье — проверить каждое утверждение по источнику. Не использовать тело «до/после».",
+      "destination_url": null,
+      "ready_for_upload": false
+    },
+    {
+      "id": "NEW-quick-household",
+      "reference_number": null,
+      "topic": "Когда порядок нужен только в одном уголке",
+      "format": "Шпаргалка от Маши",
+      "brand_mode": "small_masha_pointing",
+      "goal": "max_transition",
+      "pin_contains": [
+        "3 шага для одной поверхности",
+        "своя лёгкая реплика Маши"
+      ],
+      "max_contains": [
+        "подробная последовательность на один уголок",
+        "варианты для стола, прихожей и прикроватной зоны",
+        "что понадобится и куда временно убрать лишнее"
+      ],
+      "incremental_value": "Развёрнутый порядок действий и три варианта под разные места.",
+      "cta": "Разбор по шагам — у меня в MAX",
+      "max_draft_path": null,
+      "max_status": "needs_content",
+      "destination_url": null,
+      "ready_for_upload": false
+    }
+  ]
+}

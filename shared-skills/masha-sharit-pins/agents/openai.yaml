@@ -1,0 +1,4 @@
+interface:
+  display_name: "Маша шарит — пины и MAX"
+  short_description: "Референсы, единый образ Маши и продолжения в MAX"
+  default_prompt: "Используй $masha-sharit-pins: переработай эти референсы в стиле Маши и подготовь конкретное продолжение для MAX."

@@ -1,0 +1,62 @@
+{
+  "_о_файле": "Единственное место с параметрами нарезки. Скрипт берёт значения отсюда, флаги командной строки только перекрывают их на один прогон. Постоянные изменения — правкой этого файла по просьбе Михаила + коммит.",
+
+  "total": 120,
+  "length_sec": 5,
+  "size": "1080x1920",
+  "fps": 30,
+
+  "crop_zoom": [1.04, 1.14],
+  "speed_jitter": [0.97, 1.03],
+  "window_step_sec": 0.5,
+  "flip": false,
+  "audio": false,
+
+  "color": {
+    "brightness": [-0.03, 0.03],
+    "contrast": [0.96, 1.05],
+    "saturation": [0.94, 1.08],
+    "gamma": [0.97, 1.03],
+    "hue_deg": [-4, 4],
+    "noise": [2, 5],
+    "crf": [19, 22]
+  },
+
+  "jobs": 2,
+  "zip": false,
+  "move_sources_after": true,
+
+  "watermark": {
+    "_о_блоке": "Водяной знак ИИ-генератора (звёздочки Gemini/Veo в правом нижнем углу) — замазывать всегда (Михаил 24.11). ИИ-ролик узнаётся по C2PA-метке в файле; у записей с телефона ничего не трогается. Закрашивается строго по маске assets/watermark_mask_1080x1920.png (две звёздочки, снята усреднением 4 роликов Veo 23.11), фильтр ffmpeg removelogo. Кроп ИИ-роликов смещается вверх-влево (доля сдвига ai_max_x / ai_max_y), чтобы угол чаще уходил за край.",
+    "enabled": true,
+    "markers": ["trainedAlgorithmicMedia"],
+    "mask": "assets/watermark_mask_1080x1920.png",
+    "ai_max_x": 0.5,
+    "ai_max_y": 0.35
+  },
+
+  "eyes": {
+    "_о_блоке": "Не начинать ролик с моргания и закрытых век (Михаил 23.11). Первые start_window_sec выхода проверяются по кадрам; при моргании старт сдвигается не дальше max_shift_sec, ролик при этом может замедлиться не ниже min_speed. Моргание = закрытость >= max(blink_min, обычный уровень ролика + blink_over_median).",
+    "check": true,
+    "start_window_sec": 0.6,
+    "blink_min": 0.5,
+    "blink_over_median": 0.2,
+    "start_margin": 0.1,
+    "pre_roll_sec": 0.12,
+    "max_shift_sec": 1.5,
+    "min_speed": 0.8,
+    "model": "/root/Claude/tools/models/face_landmarker.task"
+  },
+
+  "yandex": {
+    "root": "Контент-цех/Подложки",
+    "inbox": "входящие",
+    "done": "готовые",
+    "rclone": ["/root/SmaginLab-sync/bin/rclone", "--config", "/root/SmaginLab-sync/rclone.conf"],
+    "remote": "yandex"
+  },
+
+  "work_dir": "/root/Claude/faceless/narezka/out",
+  "notify_germes": true,
+  "germes_env": "/root/.hermes/.env"
+}

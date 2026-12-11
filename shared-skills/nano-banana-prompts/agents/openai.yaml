@@ -1,0 +1,6 @@
+interface:
+  display_name: "Промпты для Nano Banana"
+  short_description: "Любая тема или референсы → пачка проверенных промптов для пинов"
+  default_prompt: "Используй $nano-banana-prompts: сделай 10 промптов для Nano Banana на тему …, проверь pack.py и собери HTML."
+policy:
+  allow_implicit_invocation: true

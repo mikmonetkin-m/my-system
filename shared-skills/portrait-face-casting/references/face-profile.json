@@ -1,0 +1,27 @@
+{
+  "local_label": "A",
+  "fictional_identity": true,
+  "adult_age": 25,
+  "art_direction": "attractive natural premium beauty editorial",
+  "face_outline_and_jaw": "soft heart shape, rounded chin",
+  "eyes_shape_and_spacing": "open almond shape, natural spacing and size",
+  "brows": "soft arches",
+  "nose": "medium width, softly rounded tip",
+  "mouth_and_lips": "defined cupid's bow, slightly fuller lower lip",
+  "individual_detail": "slightly asymmetric warm half-smile",
+  "skin_finish": "fresh even tone, fine photographic texture",
+  "makeup": "subtle professional eye and lip definition",
+  "hair": "dark chestnut, tucked behind ears",
+  "lighting": "broad soft window light, gentle fill",
+  "differences_from_adjacent_identity": [],
+  "full_prompt": "",
+  "generation_status": "not_generated",
+  "review": {
+    "face_viewed_enlarged": false,
+    "attractiveness_brief_met": null,
+    "photographic_plausibility": null,
+    "identity_distinct_from_others": null,
+    "owner_selected": false,
+    "notes": ""
+  }
+}

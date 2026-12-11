@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pinterest AI Photo Pins"
+  short_description: "Create polished AI-photo Pinterest pins and prompts"
+  default_prompt: "Use $pinterest-ai-pins to prepare one or two Pinterest photo concepts with prompts and CTA options."

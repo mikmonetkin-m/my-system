@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Картинка как на пине — почему не получается и из чего собран промпт</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  @page{size:148mm 210mm;margin:11mm 10mm 12mm}
+  :root{--ink:#1d1d20;--soft:#5d5d66;--line:#e6e4dc;--y:#ffd43b;--y2:#fff3bf;
+        --c1:#ffe58f;--c2:#ffd3c4;--c3:#cde6ff;--c4:#ffd8a8;--c5:#f1d4fb;--c6:#cfeccf}
+  *{box-sizing:border-box}
+  html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{margin:0;color:var(--ink);font:9.6pt/1.42 Manrope,"DejaVu Sans",sans-serif}
+  .cover{background:var(--ink);color:#fff;border-radius:14px;padding:18px 18px 16px;margin-bottom:10px}
+  .tag{display:inline-block;background:var(--y);color:var(--ink);font-weight:800;font-size:8pt;padding:2px 9px;border-radius:20px}
+  h1{font-size:20pt;line-height:1.12;margin:10px 0 6px;font-weight:800}
+  .cover p{color:#c9c9cf;margin:0}
+  .ex{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:0 0 10px}
+  .ex img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;display:block}
+  .toc{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 4px}
+  .toc div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-size:9pt}
+  .toc b{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--y);align-items:center;justify-content:center;margin-right:6px;font-size:8.5pt}
+  h2{font-size:14pt;margin:0 0 8px;display:flex;align-items:center;gap:9px;font-weight:800}
+  h2 .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--y);display:inline-flex;align-items:center;justify-content:center;font-size:12pt}
+  h3{margin:0 0 3px;font-size:10.3pt}
+  section{break-before:page;margin:0}
+  p{margin:0 0 7px}
+  .lead{font-size:10pt}
+  .hint{background:var(--y2);border-radius:10px;padding:8px 11px;margin:8px 0 0;font-size:9.2pt}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 11px;margin:0 0 6px;break-inside:avoid}
+  .card p{margin:0}
+  .card .fix{color:var(--soft);font-size:9pt;margin-top:3px}
+  .card .fix b{color:var(--ink)}
+  .copy{background:var(--ink);color:#f4f4f5;border-radius:10px;padding:9px 11px;margin:6px 0;font:8.6pt/1.5 "DejaVu Sans Mono",monospace;white-space:pre-wrap}
+  table.f{width:100%;border-collapse:separate;border-spacing:0 4px;font-size:9pt}
+  table.f td{padding:6px 8px;vertical-align:top;background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  table.f td:first-child{border-left:1px solid var(--line);border-radius:10px 0 0 10px;width:28px;text-align:center;font-weight:800}
+  table.f td:last-child{border-right:1px solid var(--line);border-radius:0 10px 10px 0;color:var(--soft)}
+  .grow{list-style:none;padding:0;margin:4px 0 0;font-size:9pt}
+  .grow li{margin:0 0 4px;padding:5px 9px;border-radius:8px;background:#fff;border:1px solid var(--line)}
+  .grow li i{color:var(--soft);font-style:normal}
+  .k{display:inline-flex;width:17px;height:17px;border-radius:50%;align-items:center;justify-content:center;font-size:7.5pt;font-weight:800;border:1.3px solid var(--ink);margin-right:3px;vertical-align:1px}
+  .p1{background:var(--c1)}.p2{background:var(--c2)}.p3{background:var(--c3)}.p4{background:var(--c4)}.p5{background:var(--c5)}.p6{background:var(--c6)}
+  table.f td.p1{background:var(--c1)}table.f td.p2{background:var(--c2)}table.f td.p3{background:var(--c3)}table.f td.p4{background:var(--c4)}table.f td.p5{background:var(--c5)}table.f td.p6{background:var(--c6)}
+  .anat{display:grid;grid-template-columns:52mm 1fr;gap:10px;align-items:start}
+  .anat img{width:100%;border-radius:10px;display:block}
+  .parts{font-size:10pt;line-height:1.75}
+  .parts span{border-radius:5px;padding:1px 3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  .legend{font-size:8.6pt;margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:3px 8px}
+  .dict{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .dict .card{margin:0}
+  .dict ul{margin:3px 0 0;padding-left:14px;font-size:8.7pt}
+  .dict li{margin:0 0 2px}
+  .dict li i{color:var(--soft);font-style:normal}
+  .ready{display:grid;grid-template-columns:30mm 1fr;gap:9px;margin:0 0 8px;break-inside:avoid}
+  .ready img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:9px;display:block}
+  .ready h3{font-size:10pt}
+  .ready .copy{margin:3px 0 0;font-size:8.1pt;padding:7px 9px}
+  .final{background:var(--ink);color:#fff;border-radius:14px;padding:14px 15px;margin-top:8px}
+  .final h3{font-size:12pt;margin:0 0 6px}
+  .final ol{margin:0 0 8px;padding-left:18px}
+  .final li{margin:0 0 4px}
+  .final p{color:#d6d6db}
+  .btn{display:block;background:var(--y);color:var(--ink);font-weight:800;text-align:center;border-radius:10px;padding:9px;margin-top:8px;text-decoration:none;font-size:10.5pt}
+  .foot{margin-top:10px;color:var(--soft);font-size:8.6pt}
+  a{color:#1c64c8;text-decoration:none}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <span class="tag">Smagin Lab · гайд</span>
+  <h1>Картинка как на пине: почему не получается и&nbsp;из&nbsp;чего собран промпт</h1>
+  <p>Разбор по частям: что нейросеть понимает, чего не понимает и какие слова отвечают за свет, фон, цвет и камеру. Плюс 6 готовых промптов.</p>
+</div>
+
+<div class="ex">
+  <img src="img/602.jpg" alt="">
+  <img src="img/629.jpg" alt="">
+  <img src="img/607.jpg" alt="">
+</div>
+
+<div class="toc">
+  <div><b>1</b>Почему выходит не то</div>
+  <div><b>2</b>Формула из 6 частей</div>
+  <div><b>3</b>Разбор одной картинки</div>
+  <div><b>4</b>Словарик: свет, камера, стиль</div>
+  <div><b>5</b>6 готовых промптов</div>
+  <div><b>6</b>Что дальше</div>
+</div>
+
+<section>
+  <h2><span class="n">1</span>Почему выходит не то</h2>
+  <p class="lead">Нейросеть не видит картинку у тебя в голове. На запрос «девушка в кафе» у неё миллион вариантов: кто, какое кафе, утро или ночь, фото или мультик. Всё, что ты не сказал(а), она решает сама и выбирает самое среднее. Поэтому и выходит «вроде то, но не то».</p>
+  <p>Восемь частых ошибок:</p>
+
+  <div class="card"><h3>1. Слишком коротко</h3><p>«Красивая девушка осенью» — это три слова на картинку, где нужно 40–70.</p><p class="fix"><b>Исправить:</b> описать кадр так, будто объясняешь фотографу по телефону.</p></div>
+
+  <div class="card"><h3>2. Оценки вместо описаний</h3><p>«Красиво», «стильно», «шедевр», «8k», «ультрареализм» не говорят, что именно рисовать.</p><p class="fix"><b>Исправить:</b> вместо «красивый свет» — «мягкий свет из окна слева».</p></div>
+
+  <div class="card"><h3>3. Нет света</h3><p>Самая частая причина «плоской» картинки, как со стока. Свет делает половину настроения.</p><p class="fix"><b>Исправить:</b> назвать время суток и откуда падает свет. Варианты — в словарике.</p></div>
+
+  <div class="card"><h3>4. Не сказано, как снято</h3><p>Тогда нейросеть выбирает сама: то фото, то 3D-мультик, то глянцевая открытка.</p><p class="fix"><b>Исправить:</b> «реалистичная фотография, поясной портрет» или «акварель», «плёнка».</p></div>
+</section>
+
+<section>
+  <div class="card"><h3>5. Перегруз и противоречия</h3><p>20 деталей, и часть спорит друг с другом: «ночь, яркое солнце», «минимализм, много цветов». Что-то нейросеть потеряет, остальное смешает.</p><p class="fix"><b>Исправить:</b> один главный герой и 2–3 детали, которые делают кадр.</p></div>
+
+  <div class="card"><h3>6. «Не надо…» в промпте</h3><p>«Без машин на фоне» — и машины появляются: нейросеть цепляется за слово «машины».</p><p class="fix"><b>Исправить:</b> описать, что есть: «пустая мощёная улица».</p></div>
+
+  <div class="card"><h3>7. Не указан формат</h3><p>Выходит квадрат, а для Pinterest, сторис и обоев нужна вертикаль. Обрезать потом — значит потерять половину кадра.</p><p class="fix"><b>Исправить:</b> в конце дописать «вертикальный формат 2:3».</p></div>
+
+  <div class="card"><h3>8. Лицо «как у всех»</h3><p>Гладкая кукла с огромными глазами — нейросеть рисует так, когда о человеке сказано только «девушка».</p><p class="fix"><b>Исправить:</b> возраст, волосы, черты и «естественная кожа, лёгкий макияж».</p></div>
+
+  <div class="hint">Главная мысль: <b>всё, что ты не написал(а), нейросеть придумает за тебя — средне.</b> Хороший промпт не длинный, а конкретный: в нём нет слов, которые можно понять двумя способами.</div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>Формула из 6 частей</h2>
+  <p>Любая картинка с пина раскладывается на одни и те же шесть частей. Пиши их по порядку — так нейросеть меньше путается.</p>
+  <table class="f">
+    <tr><td class="p1">1</td><td><b>Кто или что в кадре и что делает</b></td><td>«женщина 25 лет с русыми волосами сидит, держит чашку»</td></tr>
+    <tr><td class="p2">2</td><td><b>Детали</b>: одежда, предметы, фактуры</td><td>«терракотовое пальто, кремовый шарф»</td></tr>
+    <tr><td class="p3">3</td><td><b>Место и фон</b></td><td>«у окна парижского кафе»</td></tr>
+    <tr><td class="p4">4</td><td><b>Свет и время</b></td><td>«поздняя осень, после дождя, мягкий свет»</td></tr>
+    <tr><td class="p5">5</td><td><b>Цвет и настроение</b></td><td>«тёплые тона, задумчиво, уютно»</td></tr>
+    <tr><td class="p6">6</td><td><b>Как снято и формат</b>: стиль, ракурс, крупность</td><td>«поясной портрет в три четверти, вертикаль 2:3»</td></tr>
+  </table>
+
+  <h3 style="margin-top:10px">Как растёт промпт</h3>
+  <ul class="grow">
+    <li>«Девушка в кафе» <i>— нейросеть решит всё сама</i></li>
+    <li><span class="k p1">1</span>+ «Молодая женщина 25 лет с длинными русыми волосами сидит в кафе»</li>
+    <li><span class="k p2">2</span>+ «в терракотовом пальто и кремовом шарфе, чашка на уровне груди»</li>
+    <li><span class="k p3">3</span>+ «у окна парижского кафе»</li>
+    <li><span class="k p4">4</span>+ «поздняя осень, дождь закончился, на мостовой отражаются огни»</li>
+    <li><span class="k p5">5</span>+ «задумчивый взгляд в камеру, тёплые тона»</li>
+    <li><span class="k p6">6</span>+ «поясной портрет в три четверти, естественная кожа, вертикальный формат 2:3»</li>
+  </ul>
+  <p style="margin-top:6px">Каждая строка убирает одно «пусть нейросеть решит сама». Что получилось в итоге — на следующей странице.</p>
+</section>
+
+<section>
+  <h2><span class="n">3</span>Разбор одной картинки</h2>
+  <div class="anat">
+    <img src="img/602.jpg" alt="">
+    <div>
+      <div class="parts">
+        <span class="p1">Молодая женщина 25 лет с длинными русыми волосами</span>
+        <span class="p3">сидит у окна парижского кафе</span>
+        <span class="p2">в терракотовом пальто и кремовом шарфе. Чашка на уровне груди,</span>
+        <span class="p5">задумчивый взгляд в камеру.</span>
+        <span class="p4">Поздняя осень, дождь закончился, на мостовой отражаются огни.</span>
+        <span class="p6">Поясной портрет в три четверти,</span>
+        <span class="p4">мягкий свет</span>
+        <span class="p6">и естественная кожа. Вертикальный формат 2:3.</span>
+      </div>
+      <div class="legend">
+        <div><span class="k p1">1</span>кто</div><div><span class="k p2">2</span>детали</div>
+        <div><span class="k p3">3</span>место</div><div><span class="k p4">4</span>свет и время</div>
+        <div><span class="k p5">5</span>настроение</div><div><span class="k p6">6</span>как снято</div>
+      </div>
+    </div>
+  </div>
+  <h3 style="margin-top:10px">Что здесь работает</h3>
+  <div class="card"><p><b>Цвет задан через вещи.</b> Не «тёплая гамма», а терракотовое пальто и кремовый шарф — нейросеть сама построит вокруг них тёплую картинку.</p></div>
+  <div class="card"><p><b>Свет — через ситуацию.</b> «Дождь закончился, на мостовой отражаются огни» даёт и время, и мокрые блики, и настроение одной фразой.</p></div>
+  <div class="card"><p><b>«Естественная кожа»</b> убирает кукольное лицо. Без этих двух слов портрет часто выходит пластиковым.</p></div>
+  <div class="card"><p><b>Ни одной оценки.</b> Нет «красивая», «шедевр», «8k» — только то, что видно в кадре.</p></div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>Словарик: какие слова что делают</h2>
+  <div class="dict">
+    <div class="card"><h3>Свет</h3><ul>
+      <li>мягкий свет из окна <i>— нежно, по-домашнему</i></li>
+      <li>золотой час, закат <i>— тепло, длинные тени</i></li>
+      <li>контровой свет, солнце сзади <i>— светящийся контур волос</i></li>
+      <li>пасмурный день <i>— ровно, спокойно, хорошо для кожи</i></li>
+      <li>пятнистый свет сквозь листву <i>— лето, живость</i></li>
+      <li>неоновые огни <i>— ночь, город, розовый и бирюзовый</i></li>
+      <li>свечи, гирлянды <i>— уют, праздник, тёплые блики</i></li>
+      <li>студийный свет, однотонный фон <i>— чисто, как в рекламе</i></li>
+    </ul></div>
+    <div class="card"><h3>Крупность и ракурс</h3><ul>
+      <li>крупный план <i>— лицо целиком</i></li>
+      <li>деталь <i>— руки, чашка, глаза</i></li>
+      <li>поясной, по грудь <i>— для аватарки</i></li>
+      <li>в полный рост <i>— видно образ и место</i></li>
+      <li>на уровне глаз <i>— естественно</i></li>
+      <li>снизу <i>— герой выше и сильнее</i></li>
+      <li>сверху, строго сверху <i>— еда, вещи, лёжа</i></li>
+      <li>в три четверти, в профиль <i>— объём лица</i></li>
+    </ul></div>
+    <div class="card"><h3>Как снято</h3><ul>
+      <li>фото на телефон <i>— живо, как из жизни</i></li>
+      <li>плёнка 35 мм <i>— зерно, ностальгия</i></li>
+      <li>портретный объектив, размытый фон <i>— герой отделён от фона</i></li>
+      <li>широкоугольный <i>— много пространства</i></li>
+      <li>макросъёмка <i>— маленькое огромным</i></li>
+      <li>вспышка ночью <i>— эффект папарацци</i></li>
+      <li>журнальная фотография <i>— как в глянце</i></li>
+      <li>рекламная съёмка <i>— еда и товары</i></li>
+    </ul></div>
+    <div class="card"><h3>Стиль, если не фото</h3><ul>
+      <li>акварель, масляная живопись</li>
+      <li>карандашный скетч</li>
+      <li>аниме, 3D-мультфильм</li>
+      <li>бумажная диорама <i>— слои бумаги</i></li>
+      <li>неоновая цифровая иллюстрация</li>
+      <li>граффити, винтажный плакат</li>
+    </ul></div>
+    <div class="card"><h3>Цвет и настроение</h3><ul>
+      <li>крем, терракота, золото <i>— уют</i></li>
+      <li>синий, бирюза, серебро <i>— ночь, зима</i></li>
+      <li>пастель <i>— нежно</i></li>
+      <li>тёмный фон и один яркий цвет <i>— драма</i></li>
+      <li>приглушённые цвета <i>— дорого</i></li>
+      <li>одно слово-настроение: уютно, задумчиво, празднично, загадочно</li>
+    </ul></div>
+    <div class="card"><h3>Формат</h3><ul>
+      <li>2:3 <i>— Pinterest</i></li>
+      <li>9:16 <i>— сторис, обои на телефон</i></li>
+      <li>4:5 <i>— пост в Instagram</i></li>
+      <li>1:1 <i>— аватарка</i></li>
+      <li>16:9 <i>— обложка, экран компьютера</i></li>
+    </ul></div>
+  </div>
+  <div class="hint"><b>Не пиши:</b> «шедевр», «8k», «ультрареализм», «лучшее качество», названия нейросетей и имена художников. Пользы нет, а картинка от них часто становится пластиковой.</div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>6 готовых промптов</h2>
+  <p>Скопируй, начни сообщение в ChatGPT словом «Нарисуй:» и отправь. Если вместо картинки пришёл текст — напиши «нарисуй это».</p>
+
+  <div class="ready"><img src="img/601.jpg" alt=""><div><h3>Утро в старом городе</h3><div class="copy">Молодая женщина 27 лет с тёмным каре сидит на каменных ступенях кофейни в Праге. На ней сливовый свитер, длинная графитовая юбка и мягкий серый шарф. Она держит чашку двумя руками, смотрит в сторону. Осень, сухое прохладное утро, мягкий золотой свет, полный рост, естественная редакционная фотография. Вертикальный формат 2:3.</div></div></div>
+
+  <div class="ready"><img src="img/605.jpg" alt=""><div><h3>Под янтарным деревом</h3><div class="copy">Молодая женщина 26 лет с каштановыми волнистыми волосами лежит на сухих осенних листьях рядом с дымчато-серым котом. На ней тёмно-синий свитер, очки лежат рядом на листьях. Она смотрит вверх в камеру. Съёмка строго сверху, спокойное выражение, ясный осенний полдень, пятнистый солнечный свет, реалистичная фотография. Вертикальный формат 2:3.</div></div></div>
+
+  <div class="ready"><img src="img/607.jpg" alt=""><div><h3>Фисташковый пончик</h3><div class="copy">Один свежий пончик с густой фисташковой глазурью крупно на кремовой керамической тарелке. На глазури крошка фисташек и несколько лепестков; рядом раскрытые орехи и маленькая ложка крема. Светло-зелёный пастельный фон, мягкие графические дуги без надписей. Премиальная рекламная съёмка под углом 45 градусов, нежный боковой свет. Вертикальный формат 2:3.</div></div></div>
+</section>
+
+<section>
+  <div class="ready"><img src="img/613.jpg" alt=""><div><h3>Кот в книжном кафе</h3><div class="copy">Пушистый чёрный кот с янтарными глазами в тонких круглых очках и тёмно-зелёном вязаном кардигане сидит за столиком. На шее бордовый шарф с мелким растительным узором, перед ним керамическая чашка и закрытая книга. Уютный фон кофейни, мягкое янтарное боковое освещение. Крупный поясной портрет, реалистичная шерсть, добрый и немного серьёзный характер. Вертикальный формат 2:3.</div></div></div>
+
+  <div class="ready"><img src="img/629.jpg" alt=""><div><h3>Неоновая орхидея</h3><div class="copy">Женский профиль взрослой женщины с закрытыми глазами, тонкие волосы переходят в светящиеся линии и орхидеи. Тёмный индиговый фон, бирюзовый свет по краю лица, малиновые лепестки и несколько крошечных бабочек. Детальная цифровая иллюстрация с ощущением световых волокон, спокойное настроение, высокая чёткость линий, без надписей. Вертикальный формат 2:3.</div></div></div>
+
+  <div class="ready"><img src="img/631.jpg" alt=""><div><h3>Сапфировая бабочка</h3><div class="copy">Крупная сапфирово-синяя бабочка с тонким золотым рисунком на крыльях сидит на раскрытом белом лотосе над тихой водой. В тёмном лесу позади мягкие бирюзовые огни и тёплое золотистое боке. Фантазийная макросъёмка в три четверти, отражение цветка и тонкие капли на лепестках. Вертикальный формат 2:3.</div></div></div>
+
+  <div class="hint">Найди в каждом промпте 6 частей из формулы — и поменяй одну. Другое место, другой свет или другая одежда — и картинка уже твоя.</div>
+</section>
+
+<section>
+  <h2><span class="n">6</span>Что дальше</h2>
+  <p class="lead">Теперь ты знаешь, из чего собрана картинка и почему она не получалась. Но знать формулу и собирать по ней промпт — разные вещи. Подобрать слова, проверить, понять, что не так, поправить, начать заново — и так на каждую картинку.</p>
+  <p>Самого главного в этом гайде нет: как работать с картинками быстро, без ручной сборки. Это делает генератор.</p>
+
+  <div class="final">
+    <h3>Генератор делает это за тебя</h3>
+    <ol>
+      <li><b>Присылаешь любую картинку, которая понравилась.</b> Он сам раскладывает её на части, пишет промпт и делает свою версию.</li>
+      <li><b>Меняешь одной цифрой:</b> место, свет, образ или стиль. Остальное он держит.</li>
+      <li><b>Присылаешь своё фото</b> — и в кадре уже ты, с твоим лицом.</li>
+    </ol>
+    <p>Плюс 30 готовых образов для фотосессии: новогодние, деловые, путешествия, кино и fashion, фэнтези.</p>
+    <a class="btn" href="https://smaginlab.ru/fotosessiya/">Посмотреть, что внутри → smaginlab.ru/fotosessiya</a>
+  </div>
+
+  <p class="foot">Михаил Смагин · Smagin Lab</p>
+</section>
+
+</body>
+</html>

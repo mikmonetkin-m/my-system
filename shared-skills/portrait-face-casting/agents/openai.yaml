@@ -1,0 +1,6 @@
+interface:
+  display_name: "Красивые и разные лица"
+  short_description: "Выразительные живые лица без повторения одного типажа"
+  default_prompt: "Используй $portrait-face-casting: создай красивые естественные и заметно разные лица, сначала покажи чистые предпросмотры."
+policy:
+  allow_implicit_invocation: true

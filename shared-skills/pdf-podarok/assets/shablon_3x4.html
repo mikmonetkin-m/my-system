@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>[Название гайда]</title>
+<!--
+  Шаблон PDF-гайда SMAGIN LAB, стандарт «Тёплый камин» (27.11.2026).
+  Копировать файл в папку гайда, менять только текст в [квадратных скобках] и картинки в img/.
+  Стили не переписывать. Каждая <div class="page"> — ровно одна страница 150×200 мм (3:4).
+  Единственная ссылка <a> во всём файле — кнопка .btn на последней странице.
+-->
+<style>
+  @font-face{font-family:Inter;font-weight:400;src:url("file:///usr/share/fonts/opentype/inter/Inter-Regular.otf")}
+  @font-face{font-family:Inter;font-weight:500;src:url("file:///usr/share/fonts/opentype/inter/Inter-Medium.otf")}
+  @font-face{font-family:Inter;font-weight:600;src:url("file:///usr/share/fonts/opentype/inter/Inter-SemiBold.otf")}
+  @font-face{font-family:Inter;font-weight:700;src:url("file:///usr/share/fonts/opentype/inter/Inter-Bold.otf")}
+  @font-face{font-family:Montserrat;font-weight:700;src:url("file:///usr/share/fonts/truetype/montserrat/Montserrat-Bold.ttf")}
+  @font-face{font-family:Montserrat;font-weight:800;src:url("file:///usr/share/fonts/truetype/montserrat/Montserrat-ExtraBold.ttf")}
+  @page { size: 150mm 200mm; margin: 0; }
+  :root { --bg:#141414; --card:#1E1E1E; --line:#2C2C2C; --tx:#F5F2EB; --mut:#A39E93; --acc:#E87A3E; --foot:#6E6A63; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; background: var(--bg); color: var(--tx); font: 15px/1.55 Inter, "DejaVu Sans", sans-serif; }
+  .page { position: relative; width: 150mm; height: 200mm; padding: 46px 46px 70px; background: var(--bg); break-after: page; overflow: hidden; }
+  .page:last-child { break-after: auto; }
+  .foot { position: absolute; left: 46px; right: 46px; bottom: 26px; display: flex; justify-content: space-between; color: var(--foot); font-size: 10.5px; letter-spacing: .3px; }
+  .kick { color: var(--acc); font-size: 11.5px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin: 0 0 10px; }
+  h2 { font: 800 27px/1.15 Montserrat, sans-serif; margin: 0; }
+  h2::after { content: ""; display: block; width: 48px; height: 3px; background: var(--acc); margin: 16px 0 22px; }
+  h3 { font: 700 16px/1.3 Montserrat, sans-serif; margin: 0 0 6px; }
+  p { margin: 0 0 12px; }
+  .mut { color: var(--mut); }
+  .lead { font-size: 16px; }
+  .note { color: var(--mut); font-size: 13.5px; margin-top: 10px; }
+  .punch { font: 700 16px/1.4 Inter, sans-serif; margin-top: 14px; }
+  .nw { white-space: nowrap; }
+
+  /* карточки */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 0 0 10px; break-inside: avoid; }
+  .card p { margin: 0; }
+  .card .fix { color: var(--mut); font-size: 14px; margin-top: 6px; }
+  .card .fix b { color: var(--acc); font-weight: 600; }
+  .bar { border-left: 3px solid var(--acc); }
+  .num { display: inline-block; color: var(--acc); font: 800 15px Montserrat, sans-serif; min-width: 30px; }
+
+  /* обложка: картинка 3:4 на весь лист, без полей */
+  .cover { padding: 0; }
+  .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cover .panel { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg); padding: 30px 46px 40px; }
+  .cover h1 { font: 800 30px/1.15 Montserrat, sans-serif; margin: 0 0 12px; }
+  .cover h1::after { content: ""; display: block; width: 48px; height: 3px; background: var(--acc); margin-top: 16px; }
+  .cover .sub { color: var(--mut); font-size: 15px; margin: 0; }
+
+  /* таблица «что это» */
+  .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+  .tbl td { padding: 11px 8px 11px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  .tbl td:first-child { font-weight: 600; width: 34%; }
+  .tbl td.mut { color: var(--mut); }
+
+  /* шаги-строки */
+  .row { display: grid; grid-template-columns: 34px 1fr; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .n { color: var(--acc); font: 800 15px/1.5 Montserrat, sans-serif; }
+  .row b { display: block; font-weight: 600; }
+  .row span { color: var(--mut); font-size: 14px; }
+
+  /* СКОПИРУЙ И ВСТАВЬ */
+  .copy2 { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 12px; padding: 14px 16px 16px; margin: 0 0 12px; break-inside: avoid; }
+  .copy2 .cl { color: var(--acc); font-size: 10.5px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin: 0 0 8px; }
+  .copy2 p { margin: 0; font-size: 14px; line-height: 1.55; }
+  .copy2 .tpl { white-space: pre-line; }
+  .copy2 i { font-style: normal; color: var(--acc); }
+
+  /* Плохо / Хорошо — два экрана телефона */
+  .vs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 4px; }
+  .vs .lbl { font-size: 10.5px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin: 0 0 6px; text-align: center; color: var(--mut); }
+  .vs .ok .lbl { color: var(--acc); }
+  .phone { aspect-ratio: 9/16; border: 2px solid var(--line); border-radius: 16px; background: #2a2622 center/cover; padding: 18px 9px; display: flex; flex-direction: column; justify-content: flex-start; }
+  .vs .ok .phone { border-color: var(--acc); }
+  .phone p { margin: 0; background: rgba(20,20,20,.8); border-radius: 7px; padding: 6px; font: 700 12.5px/1.25 Montserrat, sans-serif; text-align: center; }
+  .vs .why { font-size: 12.5px; color: var(--mut); margin: 8px 0 0; line-height: 1.4; }
+
+  /* сетка 2×2 с кадрами */
+  .grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid4 figure { margin: 0; }
+  .grid4 .ph { aspect-ratio: 1/1; border-radius: 12px; border: 1px solid var(--line); background: var(--card) center/cover; }
+  .grid4 figcaption { font-size: 12.5px; color: var(--mut); margin-top: 5px; line-height: 1.35; }
+
+  /* блок-схема со стрелками */
+  .flow { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1fr; align-items: stretch; gap: 4px; margin-top: 6px; }
+  .flow .st { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px; text-align: center; }
+  .flow .st b { display: block; color: var(--acc); font: 800 20px Montserrat, sans-serif; }
+  .flow .st span { font-size: 12.5px; line-height: 1.35; display: block; margin-top: 4px; }
+  .flow .arr { color: var(--acc); font: 800 18px Montserrat, sans-serif; display: flex; align-items: center; justify-content: center; }
+
+  /* чек-лист с квадратиками */
+  .check { list-style: none; padding: 0; margin: 0; }
+  .check li { position: relative; padding: 10px 0 10px 32px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .check li::before { content: ""; position: absolute; left: 0; top: 13px; width: 16px; height: 16px; border: 1.5px solid var(--acc); border-radius: 4px; }
+
+  /* руками vs с инструментом */
+  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cmp .card { margin: 0; }
+  .cmp .card.acc { border-color: var(--acc); }
+  .cmp h3 { font-size: 15px; }
+  .cmp .acc h3 { color: var(--acc); }
+  .cmp ul { list-style: none; padding: 0; margin: 8px 0 0; }
+  .cmp li { font-size: 13px; line-height: 1.4; padding: 5px 0; border-top: 1px solid var(--line); color: var(--mut); }
+  .cmp .acc li { color: var(--tx); }
+
+  /* скриншот продукта с 3 выносками */
+  .shot { position: relative; margin: 4px auto 0; width: 46%; }
+  .shot .scr { aspect-ratio: 9/16; border: 2px solid var(--line); border-radius: 16px; background: var(--card) center/cover; display: flex; align-items: center; justify-content: center; color: var(--mut); font-size: 12px; text-align: center; padding: 10px; }
+  .shot .call { position: absolute; left: 106%; width: 82%; font-size: 12.5px; line-height: 1.35; }
+  .shot .call.l { left: auto; right: 106%; text-align: right; }
+  .shot .call::before { content: ""; position: absolute; top: 9px; width: 26px; height: 2px; background: var(--acc); right: 100%; margin-right: 6px; }
+  .shot .call.l::before { right: auto; left: 100%; margin: 0 0 0 6px; }
+  .shot .call b { color: var(--acc); font: 800 13px Montserrat, sans-serif; margin-right: 4px; }
+
+  /* финальный продающий экран */
+  .sell h2 { font-size: 25px; }
+  .sell h2::after { margin: 12px 0 12px; }
+  .sell .sub2 { color: var(--mut); font-size: 14px; line-height: 1.45; margin: 0 0 12px; }
+  .pcard { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 12px; padding: 12px 16px 10px; }
+  .pcard .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+  .pcard h3 { font-size: 19px; margin: 0; }
+  .pcard .pr { font: 700 26px Inter, sans-serif; color: var(--acc); white-space: nowrap; }
+  .ben { list-style: none; padding: 0; margin: 8px 0 0; }
+  .ben li { position: relative; padding: 4px 0 4px 22px; font-size: 13px; line-height: 1.4; color: var(--mut); border-bottom: 1px solid #262626; }
+  .ben li:last-child { border-bottom: 0; }
+  .ben li::before { content: ""; position: absolute; left: 3px; top: 8px; width: 6px; height: 10px; border-right: 2px solid var(--acc); border-bottom: 2px solid var(--acc); transform: rotate(45deg); }
+  .ben li b { color: var(--tx); font-weight: 600; }
+  .trust { display: flex; justify-content: center; gap: 5px; margin-top: 8px; }
+  .trust span { border: 1px solid var(--line); border-radius: 20px; padding: 3px 8px; font-size: 10.5px; color: var(--mut); white-space: nowrap; }
+  .btn { display: block; width: 100%; background: var(--acc); color: #141414; font: 700 16px/1.2 Inter, sans-serif; text-align: center; text-decoration: none; border-radius: 12px; padding: 15px 14px; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<!-- 01 · ОБЛОЖКА: картинка 3:4 на весь лист. Если заголовок уже на картинке — .panel удалить. -->
+<div class="page cover">
+<img src="img/cover.jpg" alt="">
+<div class="panel">
+<h1>[Заголовок-обещание]</h1>
+<p class="sub">[Подзаголовок: для кого и какой результат]</p>
+</div>
+</div>
+
+<!-- 02 · УЗНАЁШЬ СЕБЯ? 4–5 попаданий + вывод. Оглавления нет. -->
+<div class="page">
+<p class="kick">01</p>
+<h2>Узнаёшь себя?</h2>
+<div class="card bar"><p><b>[Ситуация из жизни.]</b> <span class="mut">[Что при этом чувствуешь.]</span></p></div>
+<div class="card bar"><p><b>[Ситуация.]</b> <span class="mut">[Пояснение.]</span></p></div>
+<div class="card bar"><p><b>[Ситуация.]</b> <span class="mut">[Пояснение.]</span></p></div>
+<div class="card bar"><p><b>[Ситуация.]</b> <span class="mut">[Пояснение.]</span></p></div>
+<p class="punch">[Одна сильная фраза-вывод.]</p>
+<div class="foot"><span>@msmag2</span><span>02 / 15</span></div>
+</div>
+
+<!-- 03 · СУТЬ -->
+<div class="page">
+<p class="kick">02</p>
+<h2>[Что такое X и как это работает]</h2>
+<p class="lead">[Определение одной фразой.]</p>
+<table class="tbl">
+<tr><td>[Признак]</td><td class="mut">[Пояснение на примере]</td></tr>
+<tr><td>[Признак]</td><td class="mut">[Пояснение]</td></tr>
+<tr><td>[Признак]</td><td class="mut">[Пояснение]</td></tr>
+<tr><td>[Признак]</td><td class="mut">[Пояснение]</td></tr>
+</table>
+<div class="foot"><span>@msmag2</span><span>03 / 15</span></div>
+</div>
+
+<!-- 04 · ТРИ ОШИБКИ (не больше трёх) -->
+<div class="page">
+<p class="kick">03</p>
+<h2>Три ошибки, из-за которых [не выходит]</h2>
+<div class="card"><h3><span class="num">01</span>[Ошибка]</h3><p class="mut">[Почему так делают.]</p><p class="fix"><b>Исправить:</b> [что делать вместо.]</p></div>
+<div class="card"><h3><span class="num">02</span>[Ошибка]</h3><p class="mut">[Почему.]</p><p class="fix"><b>Исправить:</b> [что делать.]</p></div>
+<div class="card"><h3><span class="num">03</span>[Ошибка]</h3><p class="mut">[Почему.]</p><p class="fix"><b>Исправить:</b> [что делать.]</p></div>
+<div class="foot"><span>@msmag2</span><span>04 / 15</span></div>
+</div>
+
+<!-- 05 · ШАГ 1 -->
+<div class="page">
+<p class="kick">Шаг 01</p>
+<h2>[Название шага]</h2>
+<p class="mut">[Что делаем и зачем.]</p>
+<div class="card">
+<div class="row"><span class="n">01</span><div><b>[Действие]</b><span>[уточнение]</span></div></div>
+<div class="row"><span class="n">02</span><div><b>[Действие]</b><span>[уточнение]</span></div></div>
+<div class="row"><span class="n">03</span><div><b>[Действие]</b><span>[уточнение]</span></div></div>
+</div>
+<p class="note">[Что должно получиться на выходе.]</p>
+<div class="foot"><span>@msmag2</span><span>05 / 15</span></div>
+</div>
+
+<!-- 06 · СКОПИРУЙ И ВСТАВЬ №1 (промпт) -->
+<div class="page">
+<p class="kick">Шаг 01 · промпт</p>
+<h2>[Промпт для ChatGPT: что он сделает]</h2>
+<p class="mut">[Куда вставить и что заполнить.]</p>
+<div class="copy2"><p class="cl">Скопируй и вставь</p><p>[Ты — … Моя ниша: <i>[впиши]</i>. Задай мне … После ответов выдай …]</p></div>
+<p class="note">[Что делать с ответом.]</p>
+<div class="foot"><span>@msmag2</span><span>06 / 15</span></div>
+</div>
+
+<!-- 07 · ШАГ 2 + «Плохо / Хорошо» -->
+<div class="page">
+<p class="kick">Шаг 02</p>
+<h2>[Название шага]</h2>
+<div class="vs">
+<div><p class="lbl">Плохо</p><div class="phone" style="background-image:url(img/bad.jpg)"><p>[Слабый вариант]</p></div><p class="why">[Почему не работает]</p></div>
+<div class="ok"><p class="lbl">Хорошо</p><div class="phone" style="background-image:url(img/good.jpg)"><p>[Сильный вариант]</p></div><p class="why">[Почему работает]</p></div>
+</div>
+<div class="foot"><span>@msmag2</span><span>07 / 15</span></div>
+</div>
+
+<!-- 08 · ШАГ 3 + сетка 2×2 из реальных кадров -->
+<div class="page">
+<p class="kick">Шаг 03</p>
+<h2>[Название шага]</h2>
+<div class="grid4">
+<figure><div class="ph" style="background-image:url(img/ex1.jpg)"></div><figcaption>[Подпись]</figcaption></figure>
+<figure><div class="ph" style="background-image:url(img/ex2.jpg)"></div><figcaption>[Подпись]</figcaption></figure>
+<figure><div class="ph" style="background-image:url(img/ex3.jpg)"></div><figcaption>[Подпись]</figcaption></figure>
+<figure><div class="ph" style="background-image:url(img/ex4.jpg)"></div><figcaption>[Подпись]</figcaption></figure>
+</div>
+<div class="foot"><span>@msmag2</span><span>08 / 15</span></div>
+</div>
+
+<!-- 09 · СКОПИРУЙ И ВСТАВЬ №2 (скелет с пропусками) -->
+<div class="page">
+<p class="kick">Шаг 03 · шаблон</p>
+<h2>[Готовый скелет: что это]</h2>
+<div class="copy2"><p class="cl">Скопируй и вставь</p><p class="tpl">[Строка 1 с пропуском <i>[___]</i>
+Строка 2 с пропуском <i>[___]</i>
+Строка 3]</p></div>
+<p class="note">[Пример заполнения одной строкой.]</p>
+<div class="foot"><span>@msmag2</span><span>09 / 15</span></div>
+</div>
+
+<!-- 10 · ШАГ 4 · блок-схема вместо списка -->
+<div class="page">
+<p class="kick">Шаг 04</p>
+<h2>[Как всё связывается]</h2>
+<div class="flow">
+<div class="st"><b>01</b><span>[Этап]</span></div><div class="arr">→</div>
+<div class="st"><b>02</b><span>[Этап]</span></div><div class="arr">→</div>
+<div class="st"><b>03</b><span>[Этап]</span></div>
+</div>
+<p class="note">[Пояснение схемы одной фразой.]</p>
+<div class="foot"><span>@msmag2</span><span>10 / 15</span></div>
+</div>
+
+<!-- 11 · ПОВОРОТ: почему один шаг без системы не даёт денег -->
+<div class="page">
+<p class="kick">Поворот</p>
+<h2>[Рилсы без продукта — просто просмотры]</h2>
+<p class="lead">[Что человек уже умеет после гайда.]</p>
+<p class="mut">[Чего не хватает, чтобы пошли деньги.]</p>
+<p class="punch">[Вывод одной фразой.]</p>
+<div class="foot"><span>@msmag2</span><span>11 / 15</span></div>
+</div>
+
+<!-- 12 · ЧЕК-ЛИСТ: 5–7 пунктов -->
+<div class="page">
+<p class="kick">Чек-лист</p>
+<h2>Проверь себя</h2>
+<ul class="check">
+<li>[Пункт]</li>
+<li>[Пункт]</li>
+<li>[Пункт]</li>
+<li>[Пункт]</li>
+<li>[Пункт]</li>
+<li>[Пункт]</li>
+</ul>
+<div class="foot"><span>@msmag2</span><span>12 / 15</span></div>
+</div>
+
+<!-- 13 · ЧТО ДАЛЬШЕ: руками vs с инструментом -->
+<div class="page">
+<p class="kick">Что дальше</p>
+<h2>Можно руками. Можно быстро</h2>
+<div class="cmp">
+<div class="card"><h3>Руками</h3><ul><li>[несколько вечеров на …]</li><li>[…]</li><li>[…]</li></ul></div>
+<div class="card acc"><h3>С инструментом</h3><ul><li>[что делает за тебя]</li><li>[…]</li><li>[…]</li></ul></div>
+</div>
+<p class="note">[Честная фраза: по гайду можно пройти всё самому.]</p>
+<div class="foot"><span>@msmag2</span><span>13 / 15</span></div>
+</div>
+
+<!-- 14 · ВИЗУАЛ ПРОДУКТА: реальный скриншот + 3 выноски. Не повторять буллиты стр. 15. -->
+<div class="page">
+<p class="kick">Как это выглядит</p>
+<h2>[Что внутри продукта]</h2>
+<div class="shot">
+<div class="scr" style="background-image:url(img/screen.jpg)">[ЗАГЛУШКА: нужен скриншот]</div>
+<p class="call l" style="top:12%"><b>01</b>[Выноска]</p>
+<p class="call" style="top:42%"><b>02</b>[Выноска]</p>
+<p class="call l" style="top:72%"><b>03</b>[Выноска]</p>
+</div>
+<div class="foot"><span>@msmag2</span><span>14 / 15</span></div>
+</div>
+
+<!-- 15 · ФИНАЛ: заголовок-боль/результат, карточка, 5–6 буллитов в 1 колонку, 3 плашки, 1 кнопка -->
+<div class="page sell">
+<p class="kick">Следующий шаг</p>
+<h2>[Заголовок через боль или результат]</h2>
+<p class="sub2">[Подзаголовок: что будет сегодня/завтра.]</p>
+<div class="pcard"><div class="hd"><h3>[Название продукта]</h3><span class="pr">[990]&nbsp;₽</span></div>
+<ul class="ben">
+<li><b>[Суть выгоды]:</b> [пояснение через результат]</li>
+<li><b>[Суть выгоды]:</b> [пояснение]</li>
+<li><b>[Суть выгоды]:</b> [пояснение]</li>
+<li><b>[Суть выгоды]:</b> [пояснение]</li>
+<li><b>[Суть выгоды]:</b> [пояснение]</li>
+</ul></div>
+<div class="trust"><span>[доступ сразу после оплаты]</span><span>[срок доступа]</span><span>[что нужно для работы]</span></div>
+<a class="btn" href="[ССЫЛКА НА ОПЛАТУ]">[Действие + цена] →</a>
+<div class="foot"><span>@msmag2</span><span>15 / 15</span></div>
+</div>
+
+</body>
+</html>
