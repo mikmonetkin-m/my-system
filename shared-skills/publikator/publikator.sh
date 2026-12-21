@@ -3,6 +3,12 @@
 # Каждый элемент — ОТДЕЛЬНЫМ сообщением: дата | видео/карусель | текст.
 set -euo pipefail
 
+# Opt-in strict route validates before credentials, FFmpeg or network use.
+if [ "${1:-}" = "guarded-batch" ]; then
+  shift
+  exec python3 "$(dirname "$(readlink -f "$0")")/guarded_batch.py" "$@"
+fi
+
 CFG="${PUBLIKATOR_CONFIG:-/root/.config/publikator.json}"
 TOKEN="${TELEGRAM_PUBLIKATOR_TOKEN:-}"
 CHAT="${TELEGRAM_PUBLIKATOR_CHAT:-}"
