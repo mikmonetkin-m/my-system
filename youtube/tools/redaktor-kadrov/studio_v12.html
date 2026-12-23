@@ -420,6 +420,31 @@
     outline:2px solid #fff; outline-offset:2px; background:#184c7a; color:#fff; z-index:19;
   }
 
+  .wave-flag {
+    position: absolute; top: 0; bottom: 0; width: 0;
+    border-left: 2px dashed #ff4d4f; z-index: 6; pointer-events: none;
+  }
+  .wave-flag.resolved { border-left-color: #3fb950; opacity: 0.55; }
+  .wave-flag-btn {
+    position: absolute; top: 0; left: -9px; width: 20px; height: 20px;
+    border: 0; border-radius: 4px; background: #cf222e; color: #fff;
+    font-size: 11px; line-height: 20px; padding: 0; cursor: pointer;
+    pointer-events: auto; box-shadow: 0 1px 4px rgba(0,0,0,.6);
+  }
+  .wave-flag.resolved .wave-flag-btn { background: #238636; }
+  .wave-flag-btn:hover { transform: scale(1.12); }
+  #audioFlagPopover {
+    position: fixed; z-index: 980; display: none; width: 255px;
+    background: #161d29; border: 1px solid #ff4d4f; border-radius: 8px;
+    padding: 8px; box-shadow: 0 12px 32px rgba(0,0,0,.68);
+    flex-direction: column; gap: 6px; font-size: 12px; color: #f1f4fa;
+  }
+  #audioFlagPopover.show { display: flex; }
+  #audioFlagPopover input {
+    background: #0c121c; border: 1px solid #38465e; border-radius: 5px;
+    color: #fff; padding: 5px 7px; font-size: 11.5px; width: 100%;
+  }
+
   .punch-panel {
     display: none; background: #101724; border: 1px solid #2b456b;
     border-radius: 7px; padding: 8px 10px; margin: 4px 0 6px;
@@ -1011,11 +1036,18 @@
 
     <div class="track-label" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:8px">
       <span>🎙 Звуковая волна <span id="audioFileNameLabel" style="color:#79c0ff;text-transform:none;margin-left:6px"></span></span>
-      <button type="button" class="btn btn-xs btn-blue" id="punchToggleBtn" onclick="togglePunchPanel()">🎙 Заменить кусок озвучки</button>
+      <span class="row" style="gap:4px">
+        <span id="audioFlagCounter" style="color:#ff8a8a;font-size:11px;font-weight:700;text-transform:none">🚩 Косяки звука: 0</span>
+        <button type="button" class="btn btn-xs" style="padding:1px 5px" onclick="jumpAudioFlag(-1)" title="Предыдущий флажок">◀</button>
+        <button type="button" class="btn btn-xs" style="padding:1px 5px" onclick="jumpAudioFlag(1)" title="Следующий флажок">▶</button>
+        <button type="button" class="btn btn-xs btn-danger" onclick="addAudioFlagAt(currentTime)" title="Поставить флажок на красной линии (горячая клавиша M)">🚩 Флажок</button>
+        <button type="button" class="btn btn-xs btn-blue" id="punchToggleBtn" onclick="togglePunchPanel()">🎙 Заменить кусок озвучки</button>
+      </span>
     </div>
     <div class="wave-track" id="waveTrack">
       <canvas id="waveCanvas"></canvas>
       <div class="wave-empty" id="waveEmpty">Перетащи .mp3/.wav сюда или нажми «🎙 Озвучка» сверху</div>
+      <div id="waveFlagsLayer" style="position:absolute;inset:0;pointer-events:none;z-index:5"></div>
     </div>
     <div class="punch-panel" id="punchInPanel">
       <div class="punch-row">
@@ -3869,6 +3901,7 @@ function renderTimeline() {
 
   const sched = computeSchedule(), st = document.getElementById('slidesTrack');
   renderSfxTrack(sched);
+  renderAudioFlags();
   st.innerHTML = '';
   const filled = storyboard.scenes.filter(s => generatorItem(s) || attachedImages.has(s.file) || attachedVideos.has(s.file)).length;
   document.getElementById('statInfo').textContent = `Кадры: ${filled}/${storyboard.scenes.length} · ${fmtTime(sched.length?sched[sched.length-1].end:0)}`;
@@ -6543,6 +6576,7 @@ async function applyPunchReplace() {
     const mp3Blob = await audioRes.blob();
     const newFile = new File([mp3Blob], 'voiceover.mp3', { type: 'audio/mpeg' });
     await handleAudioFile(newFile);
+    if (typeof markAudioFlagsResolved === 'function') markAudioFlagsResolved(from, to);
     autoSaveDraft();
     setPunchStatus(`✅ Вклеено! Бэкап: ${data.backup_file} · Длина: ${data.duration} с · Усиление: ${data.gain_db > 0 ? '+' : ''}${data.gain_db} дБ`);
     showToast('Кусок озвучки заменён (бэкап сохранён)');
@@ -6552,6 +6586,166 @@ async function applyPunchReplace() {
     btn.disabled = false;
   }
 }
+
+// ---- Waveform Audio Flags / Markers (audioMarkers) ----
+let activeFlagPopoverId = null;
+
+function ensureAudioMarkers() {
+  if (!Array.isArray(storyboard.audioMarkers)) storyboard.audioMarkers = [];
+  return storyboard.audioMarkers;
+}
+function addAudioFlagAt(timeSec, note = '') {
+  const t = Math.max(0, Number(timeSec) || 0);
+  const markers = ensureAudioMarkers();
+  const id = 'af_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+  markers.push({ id, time: Number(t.toFixed(3)), note: String(note || ''), resolved: false });
+  markers.sort((a, b) => a.time - b.time);
+  renderAudioFlags();
+  autoSaveDraft();
+  showToast(`🚩 Флажок на ${fmtTime(t)}`);
+}
+function renderAudioFlags() {
+  const layer = document.getElementById('waveFlagsLayer');
+  const counter = document.getElementById('audioFlagCounter');
+  if (!layer) return;
+  const markers = ensureAudioMarkers();
+  const openCount = markers.filter(m => !m.resolved).length;
+  if (counter) counter.textContent = `🚩 Косяки звука: ${openCount}`;
+  layer.innerHTML = '';
+  for (const m of markers) {
+    const el = document.createElement('div');
+    el.className = 'wave-flag' + (m.resolved ? ' resolved' : '');
+    el.style.left = (m.time * pxPerSec) + 'px';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wave-flag-btn';
+    btn.textContent = m.resolved ? '✓' : '🚩';
+    btn.title = `${fmtTime(m.time)}${m.note ? ' · ' + m.note : ''} (клик — открыть)`;
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      openAudioFlagPopover(m, e.clientX, e.clientY);
+    };
+    el.appendChild(btn);
+    layer.appendChild(el);
+  }
+}
+function openAudioFlagPopover(marker, cx, cy) {
+  const pop = document.getElementById('audioFlagPopover');
+  if (!pop) return;
+  activeFlagPopoverId = marker.id;
+  document.getElementById('afpTime').textContent = `${marker.resolved ? '✓ ' : '🚩 '}${fmtTime(marker.time)}`;
+  const noteInp = document.getElementById('afpNote');
+  noteInp.value = marker.note || '';
+  noteInp.oninput = () => {
+    marker.note = noteInp.value;
+    renderAudioFlags();
+    autoSaveDraft();
+  };
+  document.getElementById('afpFixBtn').onclick = () => {
+    closeAudioFlagPopover();
+    const panel = document.getElementById('punchInPanel');
+    if (panel && !panel.classList.contains('show')) panel.classList.add('show');
+    const dur = attachedAudio?.duration || Math.max(marker.time + 2, 10);
+    const f = Math.max(0, marker.time - 1.2);
+    const t = Math.min(dur, marker.time + 1.2);
+    document.getElementById('punchFrom').value = f.toFixed(2);
+    document.getElementById('punchTo').value = t.toFixed(2);
+    if (marker.note && !document.getElementById('punchText').value.trim()) {
+      document.getElementById('punchText').value = '';
+      document.getElementById('punchText').placeholder = 'Заметка: ' + marker.note;
+    }
+    snapPunchToSilence();
+    panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+  document.getElementById('afpDelBtn').onclick = () => {
+    storyboard.audioMarkers = ensureAudioMarkers().filter(x => x.id !== marker.id);
+    closeAudioFlagPopover();
+    renderAudioFlags();
+    autoSaveDraft();
+    showToast('Флажок удалён');
+  };
+  pop.style.left = Math.min(window.innerWidth - 268, Math.max(8, cx - 120)) + 'px';
+  pop.style.top = Math.min(window.innerHeight - 130, Math.max(8, cy + 14)) + 'px';
+  pop.classList.add('show');
+  setTimeout(() => noteInp.focus(), 20);
+}
+function closeAudioFlagPopover() {
+  activeFlagPopoverId = null;
+  document.getElementById('audioFlagPopover')?.classList.remove('show');
+}
+function jumpAudioFlag(dir) {
+  const markers = ensureAudioMarkers().filter(m => !m.resolved).sort((a, b) => a.time - b.time);
+  if (!markers.length) return showToast('Активных флажков нет.');
+  let target = null;
+  if (dir > 0) target = markers.find(m => m.time > currentTime + 0.08) || markers[0];
+  else target = [...markers].reverse().find(m => m.time < currentTime - 0.08) || markers[markers.length - 1];
+  currentTime = target.time;
+  if (attachedAudio?.url) { try { audioEl.currentTime = target.time; } catch {} }
+  updatePlayheadUI(target.time);
+  const x = target.time * pxPerSec;
+  if (tlScroll) tlScroll.scrollLeft = Math.max(0, x - tlScroll.clientWidth * 0.35);
+  showToast(`🚩 ${fmtTime(target.time)}${target.note ? ' · ' + target.note : ''}`);
+}
+function markAudioFlagsResolved(fromSec, toSec) {
+  let changed = false;
+  for (const m of ensureAudioMarkers()) {
+    if (!m.resolved && m.time >= fromSec - 0.15 && m.time <= toSec + 0.15) {
+      m.resolved = true;
+      changed = true;
+    }
+  }
+  if (changed) renderAudioFlags();
+}
+
+// dblclick and Ctrl+Click on #waveTrack place a flag at exact time
+(() => {
+  const wt = document.getElementById('waveTrack');
+  if (!wt) return;
+  const timeFromEvt = (e) => {
+    const r = wt.getBoundingClientRect();
+    return Math.max(0, (e.clientX - r.left) / pxPerSec);
+  };
+  wt.addEventListener('dblclick', (e) => {
+    if (e.target.closest('.wave-flag-btn')) return;
+    e.preventDefault();
+    addAudioFlagAt(timeFromEvt(e));
+  });
+  wt.addEventListener('click', (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    if (e.target.closest('.wave-flag-btn')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    addAudioFlagAt(timeFromEvt(e));
+  });
+})();
+
+// Close popover on outside click or Escape
+document.addEventListener('click', (e) => {
+  const pop = document.getElementById('audioFlagPopover');
+  if (!pop?.classList.contains('show')) return;
+  if (e.target.closest('#audioFlagPopover') || e.target.closest('.wave-flag-btn')) return;
+  closeAudioFlagPopover();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeAudioFlagPopover();
+  if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+    const el = document.activeElement;
+    if (el?.isContentEditable || el?.closest('input,textarea,select,[contenteditable=true]') || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    addAudioFlagAt(currentTime);
+  }
+});
 </script>
+<div id="audioFlagPopover" role="dialog" aria-label="Метка косяка озвучки">
+  <div class="row" style="justify-content:space-between">
+    <strong id="afpTime" style="color:#ff8a8a;font-family:monospace;font-size:11.5px">00:00.0</strong>
+    <button type="button" class="btn btn-xs" style="padding:1px 5px" onclick="closeAudioFlagPopover()">✕</button>
+  </div>
+  <input type="text" id="afpNote" placeholder="Заметка (напр. ударение: Саргассово)">
+  <div class="row" style="justify-content:space-between;gap:5px">
+    <button type="button" class="btn btn-xs btn-blue" style="flex:1" id="afpFixBtn">🎙 Исправить здесь</button>
+    <button type="button" class="btn btn-xs btn-danger" id="afpDelBtn">🗑 Удалить</button>
+  </div>
+</div>
 </body>
 </html>
