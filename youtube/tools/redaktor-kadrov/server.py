@@ -400,6 +400,75 @@ a{{display:block;padding:18px;margin:10px 0;background:#202226;border-radius:12p
 
 YT_CUT_LIMIT = threading.BoundedSemaphore(2)
 MOTION_BAKE_LIMIT = threading.BoundedSemaphore(2)
+PIPER_BIN = Path("/root/.local/share/piper/venv/bin/piper")
+PIPER_VOICES = {
+    "dmitri": Path("/root/.local/share/piper/voices/ru_RU-dmitri-medium.onnx"),
+    "denis": Path("/root/.local/share/piper/voices/ru_RU-denis-medium.onnx"),
+    "irina": Path("/root/Claude/tts_models/ru_RU-irina-medium.onnx"),
+}
+AUDIO_PUNCH_LIMIT = threading.BoundedSemaphore(2)
+
+
+def _clean_tts_text(raw: str) -> str:
+    # Remove '+' stress markers before Piper so it never reads the word "плюс"
+    return re.sub(r"\+([а-яА-ЯёЁ])", r"\1", str(raw or "")).replace("+", "").strip()
+
+
+def _piper_synth(text: str, voice_key: str, out_wav: Path):
+    if not PIPER_BIN.exists():
+        raise RuntimeError("Piper TTS не найден на сервере.")
+    model = PIPER_VOICES.get(voice_key) or PIPER_VOICES["dmitri"]
+    if not model.exists():
+        raise RuntimeError(f"Модель голоса не найдена: {model.name}")
+    clean = _clean_tts_text(text)
+    if not clean:
+        raise ValueError("Введи текст для озвучки.")
+    proc = subprocess.run(
+        [str(PIPER_BIN), "--model", str(model), "--output_file", str(out_wav)],
+        input=clean,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    if proc.returncode != 0 or not out_wav.exists() or out_wav.stat().st_size == 0:
+        raise RuntimeError((proc.stderr or "piper failed").strip()[:250])
+
+
+def _probe_audio_duration(path: Path) -> float:
+    out = subprocess.check_output([
+        "/usr/local/bin/ffprobe", "-v", "error",
+        "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1",
+        str(path),
+    ], text=True, timeout=15).strip()
+    return float(out)
+
+
+def _mean_volume_db(path: Path, start: float = None, end: float = None) -> float:
+    cmd = ["/usr/local/bin/ffmpeg", "-nostdin"]
+    if start is not None and start >= 0:
+        cmd += ["-ss", f"{start:.3f}"]
+    if end is not None and start is not None and end > start:
+        cmd += ["-t", f"{end - start:.3f}"]
+    cmd += ["-i", str(path), "-af", "volumedetect", "-f", "null", "-"]
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+    m = re.search(r"mean_volume:\s*(-?[0-9.]+)\s*dB", proc.stderr or "")
+    return float(m.group(1)) if m else -20.0
+
+
+def _build_atempo_chain(ratio: float) -> str:
+    # ratio = src_dur / target_dur (>1 speeds up, <1 slows down)
+    r = max(0.5, min(2.0, ratio))
+    filters = []
+    while r > 2.0:
+        filters.append("atempo=2.0")
+        r /= 2.0
+    while r < 0.5:
+        filters.append("atempo=0.5")
+        r /= 0.5
+    filters.append(f"atempo={r:.4f}")
+    return ",".join(filters)
+
 
 
 def cut_seconds(value):
@@ -731,6 +800,199 @@ class H(BaseHTTPRequestHandler):
 
     def log_message(self, *a):
         pass
+
+    def audio_tts_preview(self):
+        if not self.authed():
+            return self.send(401, {"error": "Войди в редактор ещё раз."})
+        if not AUDIO_PUNCH_LIMIT.acquire(blocking=False):
+            return self.send(429, {"error": "TTS занят. Подожди пару секунд."})
+        try:
+            data = json.loads(self.body(limit=65536))
+            tts_text = str(data.get("text") or "").strip()
+            voice = str(data.get("voice") or "dmitri").strip().lower()
+            if not tts_text:
+                return self.send(400, {"error": "Пустой текст."})
+            with tempfile.TemporaryDirectory(prefix="tts-prev-") as tmp:
+                out_wav = Path(tmp) / "frag.wav"
+                _piper_synth(tts_text, voice, out_wav)
+                wav_bytes = out_wav.read_bytes()
+            return self.send(200, wav_bytes, "audio/wav", cache="private, no-store")
+        except ValueError as exc:
+            return self.send(400, {"error": str(exc)[:200]})
+        except Exception as exc:
+            return self.send(500, {"error": "Ошибка TTS: " + str(exc)[:250]})
+        finally:
+            AUDIO_PUNCH_LIMIT.release()
+
+    def audio_replace_segment(self):
+        if not self.authed():
+            return self.send(401, {"error": "Войди в редактор ещё раз."})
+        if not AUDIO_PUNCH_LIMIT.acquire(blocking=False):
+            return self.send(429, {"error": "Сервер уже обрабатывает аудио. Подожди секунду."})
+        try:
+            from email.parser import BytesParser
+            from email.policy import default as email_policy
+
+            ctype_hdr = self.headers.get("Content-Type") or ""
+            fields = {}
+            files = {}
+            if "multipart/form-data" in ctype_hdr.lower():
+                raw_body = self.body(limit=45 * 1024 * 1024)
+                msg = BytesParser(policy=email_policy).parsebytes(
+                    f"Content-Type: {ctype_hdr}\r\nMIME-Version: 1.0\r\n\r\n".encode("utf-8") + raw_body
+                )
+                for part in msg.iter_parts():
+                    name = part.get_param("name", header="content-disposition")
+                    fname = part.get_filename()
+                    payload = part.get_payload(decode=True) or b""
+                    if fname or name in ("voiceover_audio", "replacement_audio"):
+                        files[name] = (fname or "audio.bin", payload)
+                    elif name:
+                        fields[name] = payload.decode("utf-8", errors="replace")
+            else:
+                fields = json.loads(self.body(limit=65536))
+
+            pid = re.sub(r"[^a-zA-Z0-9_-]", "_", str(fields.get("project_id") or "draft"))[:64].strip("_") or "draft"
+            start_sec = float(fields.get("start_sec", 0))
+            end_sec = float(fields.get("end_sec", 0))
+            fit_slot = str(fields.get("fit_slot", "true")).lower() not in ("false", "0", "no")
+            tts_text = str(fields.get("tts_text") or "").strip()
+            voice = str(fields.get("voice") or "dmitri").strip().lower()
+            if end_sec <= start_sec or (end_sec - start_sec) < 0.08:
+                return self.send(400, {"error": "Некорректный диапазон [start_sec .. end_sec]."})
+
+            proj_dir = HERE / "_drafts" / pid
+            proj_dir.mkdir(parents=True, exist_ok=True)
+            vo_path = proj_dir / "voiceover.mp3"
+
+            with tempfile.TemporaryDirectory(prefix="punch-in-") as tmp:
+                tmp_p = Path(tmp)
+                src_vo = tmp_p / "src_vo.input"
+                if "voiceover_audio" in files and files["voiceover_audio"][1]:
+                    src_vo.write_bytes(files["voiceover_audio"][1])
+                elif vo_path.exists():
+                    shutil.copy2(vo_path, src_vo)
+                else:
+                    cand = Path("/root/Claude/youtube/vypuski") / pid / "voiceover.mp3"
+                    if cand.exists():
+                        shutil.copy2(cand, src_vo)
+                    else:
+                        return self.send(400, {"error": "Не найден исходный voiceover.mp3."})
+
+                # Backup current voiceover before overwrite
+                ts_tag = time.strftime("%Y%m%d_%H%M%S")
+                backup_name = f"voiceover_backup_{ts_tag}.mp3"
+                backup_path = proj_dir / backup_name
+                shutil.copy2(src_vo, backup_path)
+
+                vo_wav = tmp_p / "vo.wav"
+                subprocess.run([
+                    "/usr/local/bin/ffmpeg", "-nostdin", "-y", "-v", "error",
+                    "-i", str(src_vo), "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", str(vo_wav)
+                ], check=True, timeout=60)
+                total_dur = _probe_audio_duration(vo_wav)
+                start_sec = max(0.0, min(start_sec, total_dur - 0.08))
+                end_sec = max(start_sec + 0.08, min(end_sec, total_dur))
+                slot_dur = end_sec - start_sec
+
+                # Prepare replacement audio
+                rep_raw = tmp_p / "rep_raw.input"
+                if "replacement_audio" in files and files["replacement_audio"][1]:
+                    rep_raw.write_bytes(files["replacement_audio"][1])
+                elif tts_text:
+                    rep_wav_gen = tmp_p / "rep_tts.wav"
+                    _piper_synth(tts_text, voice, rep_wav_gen)
+                    shutil.copy2(rep_wav_gen, rep_raw)
+                else:
+                    return self.send(400, {"error": "Передай новый аудиофайл или текст для TTS."})
+
+                rep_wav = tmp_p / "rep.wav"
+                subprocess.run([
+                    "/usr/local/bin/ffmpeg", "-nostdin", "-y", "-v", "error",
+                    "-i", str(rep_raw), "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", str(rep_wav)
+                ], check=True, timeout=45)
+
+                # Match loudness of replacement to target segment
+                target_db = _mean_volume_db(vo_wav, start_sec, end_sec)
+                rep_db = _mean_volume_db(rep_wav)
+                gain_db = max(-18.0, min(18.0, target_db - rep_db))
+
+                rep_dur = _probe_audio_duration(rep_wav)
+                af_parts = [f"volume={gain_db:.2f}dB"]
+                if fit_slot and rep_dur > 0.05:
+                    ratio = rep_dur / slot_dur
+                    if 0.6 <= ratio <= 1.85:
+                        af_parts.append(_build_atempo_chain(ratio))
+                    elif ratio > 1.85:
+                        af_parts.append(_build_atempo_chain(1.85))
+                    af_parts.append(f"apad=pad_dur={slot_dur:.3f}")
+                    af_parts.append(f"atrim=0:{slot_dur:.3f}")
+                af_parts.append("asetpts=PTS-STARTPTS")
+
+                rep_fit = tmp_p / "rep_fit.wav"
+                subprocess.run([
+                    "/usr/local/bin/ffmpeg", "-nostdin", "-y", "-v", "error",
+                    "-i", str(rep_wav), "-af", ",".join(af_parts),
+                    "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", str(rep_fit)
+                ], check=True, timeout=45)
+
+                # Splice with 25ms crossfades at both boundaries
+                cf = 0.025
+                out_mp3 = tmp_p / "out.mp3"
+                has_prefix = start_sec > 0.05
+                has_suffix = (total_dur - end_sec) > 0.05
+                if has_prefix and has_suffix:
+                    pre = tmp_p / "pre.wav"
+                    suf = tmp_p / "suf.wav"
+                    subprocess.run(["/usr/local/bin/ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(vo_wav),
+                                    "-t", f"{start_sec:.3f}", "-c:a", "pcm_s16le", str(pre)], check=True, timeout=30)
+                    subprocess.run(["/usr/local/bin/ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(vo_wav),
+                                    "-ss", f"{end_sec:.3f}", "-c:a", "pcm_s16le", str(suf)], check=True, timeout=30)
+                    fc = f"[0:a][1:a]acrossfade=d={cf}:c1=tri:c2=tri[a1];[a1][2:a]acrossfade=d={cf}:c1=tri:c2=tri[out]"
+                    subprocess.run(["/usr/local/bin/ffmpeg", "-nostdin", "-y", "-v", "error",
+                                    "-i", str(pre), "-i", str(rep_fit), "-i", str(suf),
+                                    "-filter_complex", fc, "-map", "[out]",
+                                    "-c:a", "libmp3lame", "-b:a", "192k", str(out_mp3)], check=True, timeout=60)
+                elif has_prefix:
+                    pre = tmp_p / "pre.wav"
+                    subprocess.run(["/usr/local/bin/ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(vo_wav),
+                                    "-t", f"{start_sec:.3f}", "-c:a", "pcm_s16le", str(pre)], check=True, timeout=30)
+                    fc = f"[0:a][1:a]acrossfade=d={cf}:c1=tri:c2=tri[out]"
+                    subprocess.run(["/usr/local/bin/ffmpeg", "-nostdin", "-y", "-v", "error",
+                                    "-i", str(pre), "-i", str(rep_fit),
+                                    "-filter_complex", fc, "-map", "[out]",
+                                    "-c:a", "libmp3lame", "-b:a", "192k", str(out_mp3)], check=True, timeout=60)
+                elif has_suffix:
+                    suf = tmp_p / "suf.wav"
+                    subprocess.run(["/usr/local/bin/ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(vo_wav),
+                                    "-ss", f"{end_sec:.3f}", "-c:a", "pcm_s16le", str(suf)], check=True, timeout=30)
+                    fc = f"[0:a][1:a]acrossfade=d={cf}:c1=tri:c2=tri[out]"
+                    subprocess.run(["/usr/local/bin/ffmpeg", "-nostdin", "-y", "-v", "error",
+                                    "-i", str(rep_fit), "-i", str(suf),
+                                    "-filter_complex", fc, "-map", "[out]",
+                                    "-c:a", "libmp3lame", "-b:a", "192k", str(out_mp3)], check=True, timeout=60)
+                else:
+                    subprocess.run(["/usr/local/bin/ffmpeg", "-nostdin", "-y", "-v", "error",
+                                    "-i", str(rep_fit), "-c:a", "libmp3lame", "-b:a", "192k", str(out_mp3)], check=True, timeout=60)
+
+                shutil.copy2(out_mp3, vo_path)
+                new_dur = _probe_audio_duration(vo_path)
+
+            return self.send(200, {
+                "ok": True,
+                "audio_url": f"/api/audio/draft/{pid}/voiceover.mp3?v={int(time.time()*1000)}",
+                "backup_file": backup_name,
+                "duration": round(new_dur, 3),
+                "slot_sec": round(slot_dur, 3),
+                "gain_db": round(gain_db, 2),
+                "tts_engine": f"piper:{voice}",
+            })
+        except ValueError as exc:
+            return self.send(400, {"error": str(exc)[:200]})
+        except Exception as exc:
+            return self.send(500, {"error": "Ошибка замены озвучки: " + str(exc)[:280]})
+        finally:
+            AUDIO_PUNCH_LIMIT.release()
 
     def save_draft(self):
         if not self.authed():
@@ -1189,6 +1451,10 @@ class H(BaseHTTPRequestHandler):
             return self.bake_motion()
         if u.path == "/api/save_draft":
             return self.save_draft()
+        if u.path == "/api/audio/tts_preview":
+            return self.audio_tts_preview()
+        if u.path == "/api/audio/replace_segment":
+            return self.audio_replace_segment()
         if u.path == "/api/studio/request-password":
             return self.request_studio_password()
         if u.path == "/api/studio/recover":

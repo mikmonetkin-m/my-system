@@ -420,6 +420,27 @@
     outline:2px solid #fff; outline-offset:2px; background:#184c7a; color:#fff; z-index:19;
   }
 
+  .punch-panel {
+    display: none; background: #101724; border: 1px solid #2b456b;
+    border-radius: 7px; padding: 8px 10px; margin: 4px 0 6px;
+    flex-direction: column; gap: 7px; font-size: 11.5px; color: #dbe6f5;
+  }
+  .punch-panel.show { display: flex; }
+  .punch-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .punch-row input[type=number] {
+    width: 72px; background: #0c121c; border: 1px solid #354761; border-radius: 5px;
+    color: #fff; padding: 3px 6px; font: 600 11.5px monospace;
+  }
+  .punch-row select {
+    background: #0c121c; border: 1px solid #354761; border-radius: 5px;
+    color: #fff; padding: 3px 6px; font-size: 11.5px;
+  }
+  .punch-textarea {
+    width: 100%; min-height: 46px; background: #0c121c; border: 1px solid #354761;
+    border-radius: 6px; color: #f1f4fa; padding: 5px 8px; font-size: 12px; resize: vertical;
+  }
+  .punch-status { font-size: 11px; color: #ffc36d; min-height: 15px; }
+
   .sfx-track {
     position: relative; height: 34px; margin-top: 2px; background: #12151e;
     border: 1px solid #2b3242; border-radius: 6px; overflow: hidden;
@@ -988,10 +1009,46 @@
     <div class="playhead" id="playhead" style="transform:translateX(0px)"></div>
     <canvas id="rulerCanvas"></canvas>
 
-    <div class="track-label">🎙 Звуковая волна <span id="audioFileNameLabel" style="color:#79c0ff;text-transform:none;margin-left:6px"></span></div>
+    <div class="track-label" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:8px">
+      <span>🎙 Звуковая волна <span id="audioFileNameLabel" style="color:#79c0ff;text-transform:none;margin-left:6px"></span></span>
+      <button type="button" class="btn btn-xs btn-blue" id="punchToggleBtn" onclick="togglePunchPanel()">🎙 Заменить кусок озвучки</button>
+    </div>
     <div class="wave-track" id="waveTrack">
       <canvas id="waveCanvas"></canvas>
       <div class="wave-empty" id="waveEmpty">Перетащи .mp3/.wav сюда или нажми «🎙 Озвучка» сверху</div>
+    </div>
+    <div class="punch-panel" id="punchInPanel">
+      <div class="punch-row">
+        <label>От (сек) <input type="number" step="0.05" min="0" id="punchFrom" value="0.00"></label>
+        <label>До (сек) <input type="number" step="0.05" min="0.1" id="punchTo" value="2.00"></label>
+        <button type="button" class="btn btn-xs" onclick="setPunchBound('from')">Начало по плейхеду</button>
+        <button type="button" class="btn btn-xs" onclick="setPunchBound('to')">Конец по плейхеду</button>
+        <button type="button" class="btn btn-xs btn-amber" onclick="snapPunchToSilence()">🧲 Подогнать границы под паузы</button>
+        <button type="button" class="btn btn-xs" onclick="previewOldPunch()">▶ Прослушать старый кусок</button>
+      </div>
+      <div class="punch-row">
+        <label>Голос TTS
+          <select id="punchVoice">
+            <option value="dmitri">Дмитрий (Piper, муж.)</option>
+            <option value="denis">Денис (Piper, муж.)</option>
+            <option value="irina">Ирина (Piper, жен.)</option>
+          </select>
+        </label>
+        <span style="color:#8ea1ba;font-size:11px">Подсказка: можно ставить <code>+</code> перед ударной гласной</span>
+      </div>
+      <textarea id="punchText" class="punch-textarea" placeholder="Новый текст для переозвучки бракованной фразы..."></textarea>
+      <div class="punch-row">
+        <button type="button" class="btn btn-xs btn-purple" id="punchGenBtn" onclick="generatePunchTts()">⚡ Озвучить фрагмент (TTS)</button>
+        <button type="button" class="btn btn-xs" onclick="document.getElementById('punchFileInput').click()">📁 Загрузить свой WAV/MP3</button>
+        <input type="file" id="punchFileInput" accept="audio/*" hidden onchange="handlePunchFile(this.files[0]); this.value=''">
+        <button type="button" class="btn btn-xs" id="punchPlayNewBtn" onclick="previewNewPunch()" disabled>▶ Прослушать новый кусок</button>
+        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;margin-left:auto">
+          <input type="checkbox" id="punchFitSlot" checked> Сохранить длину слота (без сдвига слайдов)
+        </label>
+        <button type="button" class="btn btn-xs btn-green" id="punchApplyBtn" onclick="applyPunchReplace()">✅ Вклеить в voiceover.mp3</button>
+      </div>
+      <div class="punch-status" id="punchStatus" role="status"></div>
+      <audio id="punchPreviewEl" preload="auto" hidden></audio>
     </div>
 
     <div class="track-label">🖼 Видеоряд (иконки на стыках = переходы как в CapCut · тяни правый край для подгонки стыка)</div>
@@ -6343,6 +6400,158 @@ adjustSelectedDur = function(d) {
   window.syncMotionSceneDuration = () => renderFrame();
   renderLayersUI(); renderPropsUI(); renderFrame();
 })();
+
+// ---- Audio Punch-In (Targeted Voiceover Phrase Replacement) ----
+let punchNewBlob = null;
+let punchNewUrl = null;
+let punchOldStopTimer = null;
+
+function setPunchStatus(msg) {
+  const el = document.getElementById('punchStatus');
+  if (el) el.textContent = msg || '';
+}
+function togglePunchPanel() {
+  const p = document.getElementById('punchInPanel');
+  if (!p) return;
+  const open = p.classList.toggle('show');
+  if (open && attachedAudio?.duration) {
+    const start = Math.max(0, Math.min(currentTime, attachedAudio.duration - 0.5));
+    const end = Math.min(attachedAudio.duration, start + 2.5);
+    document.getElementById('punchFrom').value = start.toFixed(2);
+    document.getElementById('punchTo').value = end.toFixed(2);
+  }
+}
+function setPunchBound(which) {
+  const id = which === 'from' ? 'punchFrom' : 'punchTo';
+  document.getElementById(id).value = Math.max(0, currentTime).toFixed(2);
+  setPunchStatus(`Граница «${which === 'from' ? 'От' : 'До'}» установлена на ${currentTime.toFixed(2)} с`);
+}
+function findSilenceNear(targetSec, radiusSec = 0.6) {
+  if (!waveformPeaks || !waveformPeaks.length || !attachedAudio?.duration) return targetSec;
+  const dur = attachedAudio.duration;
+  const n = waveformPeaks.length;
+  const lo = Math.max(0, Math.floor(((targetSec - radiusSec) / dur) * n));
+  const hi = Math.min(n - 1, Math.ceil(((targetSec + radiusSec) / dur) * n));
+  let bestIdx = Math.max(0, Math.min(n - 1, Math.round((targetSec / dur) * n)));
+  let bestVal = Infinity;
+  for (let i = lo; i <= hi; i++) {
+    const v = Math.abs(waveformPeaks[i]);
+    if (v < bestVal) { bestVal = v; bestIdx = i; }
+  }
+  return (bestIdx / n) * dur;
+}
+function snapPunchToSilence() {
+  if (!waveformPeaks?.length || !attachedAudio?.duration) {
+    return setPunchStatus('Сначала загрузи озвучку (.mp3), чтобы анализировать паузы.');
+  }
+  const fEl = document.getElementById('punchFrom'), tEl = document.getElementById('punchTo');
+  const f = findSilenceNear(Number(fEl.value) || 0, 0.6);
+  let t = findSilenceNear(Number(tEl.value) || 0, 0.6);
+  if (t <= f + 0.1) t = Math.min(attachedAudio.duration, f + 0.5);
+  fEl.value = f.toFixed(2);
+  tEl.value = t.toFixed(2);
+  setPunchStatus(`🧲 Подогнано под паузы: ${f.toFixed(2)} – ${t.toFixed(2)} с (${(t - f).toFixed(2)} с)`);
+}
+function previewOldPunch() {
+  if (!attachedAudio?.url) return setPunchStatus('Нет загруженной озвучки.');
+  const from = Math.max(0, Number(document.getElementById('punchFrom').value) || 0);
+  const to = Math.max(from + 0.1, Number(document.getElementById('punchTo').value) || from + 1);
+  if (isPlaying) stopMonitorPlayback();
+  clearTimeout(punchOldStopTimer);
+  audioEl.currentTime = from;
+  audioEl.volume = monitorVolume;
+  audioEl.play().catch(() => {});
+  punchOldStopTimer = setTimeout(() => { audioEl.pause(); }, Math.max(100, (to - from) * 1000));
+  setPunchStatus(`▶ Воспроизвожу старый кусок ${from.toFixed(2)} – ${to.toFixed(2)} с`);
+}
+async function generatePunchTts() {
+  const txt = (document.getElementById('punchText').value || '').trim();
+  const voice = document.getElementById('punchVoice').value || 'dmitri';
+  if (!txt) return setPunchStatus('Введи текст для переозвучки.');
+  const btn = document.getElementById('punchGenBtn');
+  btn.disabled = true;
+  setPunchStatus('⏳ Генерирую фрагмент через Piper TTS...');
+  try {
+    const res = await fetch('/api/audio/tts_preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: txt, voice })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.error || 'HTTP ' + res.status);
+    }
+    const blob = await res.blob();
+    if (punchNewUrl) URL.revokeObjectURL(punchNewUrl);
+    punchNewBlob = new File([blob], 'punch_tts.wav', { type: 'audio/wav' });
+    punchNewUrl = URL.createObjectURL(punchNewBlob);
+    document.getElementById('punchPlayNewBtn').disabled = false;
+    setPunchStatus(`✅ TTS готов (${Math.ceil(blob.size / 1024)} КБ). Можно прослушать или вклеить.`);
+  } catch (e) {
+    setPunchStatus('Ошибка TTS: ' + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+function handlePunchFile(file) {
+  if (!file) return;
+  if (punchNewUrl) URL.revokeObjectURL(punchNewUrl);
+  punchNewBlob = file;
+  punchNewUrl = URL.createObjectURL(file);
+  document.getElementById('punchPlayNewBtn').disabled = false;
+  setPunchStatus(`✅ Загружен свой фрагмент: ${file.name}`);
+}
+function previewNewPunch() {
+  if (!punchNewUrl) return setPunchStatus('Сначала сгенерируй TTS или загрузи файл.');
+  const el = document.getElementById('punchPreviewEl');
+  el.src = punchNewUrl;
+  el.volume = monitorVolume;
+  el.play().catch(() => {});
+  setPunchStatus('▶ Воспроизвожу новый кусок...');
+}
+async function applyPunchReplace() {
+  const from = Number(document.getElementById('punchFrom').value) || 0;
+  const to = Number(document.getElementById('punchTo').value) || 0;
+  if (to <= from + 0.08) return setPunchStatus('Проверь границы От / До.');
+  const txt = (document.getElementById('punchText').value || '').trim();
+  if (!punchNewBlob && !txt) return setPunchStatus('Сгенерируй TTS, загрузи WAV/MP3 или введи текст.');
+  const fitSlot = !!document.getElementById('punchFitSlot').checked;
+  const voice = document.getElementById('punchVoice').value || 'dmitri';
+  const pid = (document.getElementById('projectIdInput')?.value || storyboard.project_id || 'draft').trim() || 'draft';
+
+  const btn = document.getElementById('punchApplyBtn');
+  btn.disabled = true;
+  setPunchStatus('⏳ Вклеиваю с кроссфейдом 25 мс и выравниваю громкость...');
+  try {
+    const fd = new FormData();
+    fd.append('project_id', pid);
+    fd.append('start_sec', String(from));
+    fd.append('end_sec', String(to));
+    fd.append('fit_slot', fitSlot ? 'true' : 'false');
+    fd.append('voice', voice);
+    if (txt) fd.append('tts_text', txt);
+    if (punchNewBlob) fd.append('replacement_audio', punchNewBlob, punchNewBlob.name || 'replacement.wav');
+    if (attachedAudio?.file) fd.append('voiceover_audio', attachedAudio.file, attachedAudio.file.name || 'voiceover.mp3');
+
+    const res = await fetch('/api/audio/replace_segment', { method: 'POST', body: fd });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) throw new Error(data?.error || 'HTTP ' + res.status);
+
+    // Fetch updated voiceover.mp3 with cache-buster and refresh player + waveform
+    const audioRes = await fetch(data.audio_url);
+    if (!audioRes.ok) throw new Error('Не удалось загрузить обновлённый voiceover.mp3');
+    const mp3Blob = await audioRes.blob();
+    const newFile = new File([mp3Blob], 'voiceover.mp3', { type: 'audio/mpeg' });
+    await handleAudioFile(newFile);
+    autoSaveDraft();
+    setPunchStatus(`✅ Вклеено! Бэкап: ${data.backup_file} · Длина: ${data.duration} с · Усиление: ${data.gain_db > 0 ? '+' : ''}${data.gain_db} дБ`);
+    showToast('Кусок озвучки заменён (бэкап сохранён)');
+  } catch (e) {
+    setPunchStatus('Ошибка вклейки: ' + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
 </script>
 </body>
 </html>
