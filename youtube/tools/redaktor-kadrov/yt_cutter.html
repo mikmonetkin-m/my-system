@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YouTube-резалка · Редактор кадров</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--bg:#0e131c;--panel:#171e29;--line:#303c4d;--dim:#a8b6c9;--ink:#f3f5fa;--accent:#ffc36d;--green:#7ee787;--blue:#79c0ff;--red:#ff8a8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.4 system-ui,sans-serif}
+main{max-width:1110px;margin:auto;padding:clamp(18px,4vh,52px) 22px}
+header,.row,.item{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin-bottom:18px;flex-wrap:wrap}
+h1,h2,p{margin:0}
+h1{font-size:clamp(22px,3vw,28px);letter-spacing:-.6px}
+h2{font-size:15px}
+small,.muted,time{color:var(--dim);font-size:12.5px}
+.workspace{display:grid;grid-template-columns:minmax(330px,.89fr) minmax(0,1.25fr);gap:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+form,fieldset{display:grid;gap:11px;margin:0}
+fieldset{border:0;padding:0;min-width:0}
+label{display:grid;gap:5px;font-weight:550;font-size:12.5px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input,button,a{font:inherit;border-radius:7px}
+input:not([type=checkbox]){background:#0d131d;color:var(--ink);border:1px solid #3a485d;padding:8px 10px;width:100%;min-width:0;font-weight:400;font-size:13px}
+input::placeholder{color:#8897aa}
+.pair input,time{font-variant-numeric:tabular-nums}
+.check{display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:400;font-size:12px}
+input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button,a{border:0;cursor:pointer;text-decoration:none;text-align:center;font-weight:700}
+.primary{display:block;width:100%;padding:10px 10px;font-size:14px;background:var(--accent);color:#251707}
+.btn-insert{display:block;width:100%;padding:10px 10px;font-size:13.5px;background:#238636;color:#fff}
+.btn-fit{padding:6px 10px;font-size:12px;background:#1f3b5c;color:#dbeafe;border:1px solid #388bfd;width:100%}
+button:disabled{opacity:.55;cursor:not-allowed}
+a:hover,button:not(:disabled):hover{filter:brightness(1.1)}
+#status{color:var(--dim);font-size:12px;min-height:17px}
+#status.error{color:#ffac96}
+.dur-strip{display:grid;gap:6px;background:#0d131d;border:1px solid #324156;border-radius:8px;padding:8px 10px}
+.dur-badges{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.dur-badge{font-size:14px;font-weight:800;color:#111722;background:var(--accent);padding:3px 9px;border-radius:6px;font-variant-numeric:tabular-nums}
+.dur-badge.invalid{background:#5a2626;color:#ffd0d0}
+.slot-badge{font-size:12px;color:#c9d4e4;font-variant-numeric:tabular-nums}
+.slot-diff{font-weight:700;margin-left:5px}
+.slot-diff.ok{color:var(--green)}
+.slot-diff.warn{color:var(--accent)}
+.slot-diff.bad{color:var(--red)}
+.preview{display:flex;flex-direction:column;gap:12px}
+.screen{display:grid;place-items:center;position:relative;aspect-ratio:16/9;background:#090d14;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+video{display:block;width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+#empty{color:var(--dim);text-align:center;padding:10px;font-size:12px}
+svg{display:block;margin:0 auto 8px}
+#duration{color:#8edeb1;font-weight:600;font-size:12px}
+#result{display:grid;gap:8px}
+#download{background:#2d3d52;color:#e6edf3;padding:8px 10px;font-size:12.5px}
+#outputName,.name{overflow-wrap:anywhere;font-size:12.5px}
+#history{margin-top:14px}
+#history .row{flex-wrap:wrap}
+ul{padding:0;margin:10px 0 0}
+.item{border-top:1px solid var(--line);padding:8px 0}
+.item:last-child{padding-bottom:0}
+.item a{color:#d6e8ff;background:#273850;padding:5px 10px;flex-shrink:0;font-size:12px}
+.name{flex:1;min-width:0}
+time{white-space:nowrap}
+[hidden]{display:none!important}
+/* Compact horizontal embed mode inside studio_v12 Tab 1 (Left V preview | Right controls) */
+body.embed{background:#0f141d;overflow:auto}
+body.embed main{max-width:none;padding:8px;height:100vh;display:flex;flex-direction:column}
+body.embed header{display:none}
+body.embed .workspace{grid-template-columns:minmax(0,48%) minmax(0,52%);gap:10px;flex:1;min-height:0;align-items:stretch}
+body.embed .preview{order:1;min-height:0}
+body.embed #cut{order:2;min-height:0;overflow:auto}
+body.embed .panel{padding:9px;border-radius:8px;gap:8px}
+body.embed form,body.embed fieldset{gap:7px}
+body.embed label{gap:3px;font-size:11.5px}
+body.embed input:not([type=checkbox]){padding:5px 8px;font-size:12px}
+body.embed .primary,body.embed .btn-insert{padding:7px 8px;font-size:12.5px}
+body.embed .btn-fit{padding:4px 7px;font-size:11px}
+body.embed .dur-strip{padding:5px 7px;gap:4px}
+body.embed .dur-badge{font-size:12px;padding:2px 7px}
+body.embed #history{display:none!important}
+body.embed .screen{width:100%;flex:1;min-height:130px;max-height:245px}
+body.embed .checks-row{display:flex;gap:10px;flex-wrap:wrap}
+body.embed #status{font-size:11px;min-height:14px}
+body.embed #download{padding:5px 8px;font-size:11.5px}
+@media(max-width:560px){body.embed .workspace{grid-template-columns:1fr}}
+@media(max-width:780px){main{padding:14px 10px}.workspace{grid-template-columns:1fr}.panel{padding:12px}.item{flex-wrap:wrap}.name{flex-basis:50%}.item time{order:3;width:100%}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>YouTube-резалка</h1><span class="muted">MP4 · 1920 × 1080 · 30 кадров/с · Без звука</span></header>
+<div class="workspace">
+<form id="cut" class="panel">
+<fieldset id="fields">
+<label>Ссылка на YouTube<input id="url" type="url" placeholder="https://youtu.be/…" required maxlength="2048" autocomplete="off"></label>
+<div class="pair">
+<label>Старт (MM:SS.d)<input id="start" required value="00:00" maxlength="16" inputmode="decimal"></label>
+<label>Конец (MM:SS.d)<input id="end" required value="00:06" placeholder="00:06" maxlength="16" inputmode="decimal"></label>
+</div>
+<div class="dur-strip">
+  <div class="dur-badges">
+    <span id="selDurBadge" class="dur-badge">Выбрано: 6.0 сек</span>
+    <span id="slotInfo" class="slot-badge" hidden></span>
+  </div>
+  <button type="button" id="fitSlotBtn" class="btn-fit" hidden>🎯 Подогнать конец под слот</button>
+</div>
+<label>Имя файла<input id="filename" placeholder="S48_extra" maxlength="100" autocomplete="off"></label>
+<div class="checks-row">
+<label class="check"><input id="crop" type="checkbox" checked>Автокроп 1.08x</label>
+<label class="check"><input id="sepia" type="checkbox">Архивный оттенок</label>
+</div>
+<button id="submit" class="primary" type="submit">✂ Вырезать отрезок</button>
+</fieldset>
+<p id="status" role="status">До 90 сек. Формат: 01:46, 01:46.5 или 1.46.</p>
+</form>
+<section class="panel preview" aria-label="Предпросмотр">
+<div class="row"><h2>Предпросмотр</h2><span id="duration"></span></div>
+<div class="screen">
+<div id="empty">
+<svg viewBox="0 0 176 56" width="120" height="38" aria-hidden="true" fill="none">
+<rect x="1" y="8" width="174" height="40" rx="5" fill="#141e2b" stroke="#40516a"/>
+<rect x="46" y="7" width="84" height="42" rx="4" fill="#352c20" stroke="#ffc36d" stroke-width="2"/>
+<path d="M82 18L98 28L82 38Z" fill="#ffc36d"/>
+</svg>
+Здесь появится вырезанный фрагмент
+</div>
+<video id="player" controls autoplay muted loop playsinline hidden></video>
+</div>
+<div id="result" hidden>
+<div class="row"><strong id="outputName"></strong><time id="range"></time></div>
+<button type="button" class="btn-insert" id="sendStudio">⬇ Вставить в текущий слайд</button>
+<a id="download" download>💾 Скачать .mp4</a>
+</div>
+</section>
+</div>
+<section id="history" class="panel" hidden>
+<div class="row"><h2>Последние отрезки</h2><small>До 5 файлов до обновления вкладки</small></div>
+<ul id="clips"></ul>
+</section>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const IS_EMBED = new URLSearchParams(location.search).get('embed') === '1' || window.parent !== window;
+if (IS_EMBED) {
+  document.body.classList.add('embed');
+  const sb = $('submit'); if (sb) sb.textContent = '✂ Вырезать и вставить';
+}
+
+const clips = [];
+let slotDuration = null;
+let slotSlideId = '';
+
+function seconds(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return NaN;
+  if (raw.includes(':')) {
+    const parts = raw.split(':');
+    if (parts.length > 3) return NaN;
+    if (!parts.slice(0, -1).every(p => /^\d{1,8}$/.test(p))) return NaN;
+    if (!/^\d{1,8}([.,]\d{1,3})?$/.test(parts[parts.length - 1])) return NaN;
+    const nums = parts.map(p => Number(p.replace(',', '.')));
+    if (nums.slice(1).some(n => n >= 60)) return NaN;
+    return nums.reduce((sum, n) => sum * 60 + n, 0);
+  }
+  const parts = raw.split(/[.,]/);
+  if (parts.length > 3 || parts.some((p, i) => !/^\d{1,8}$/.test(p) || (i && Number(p) > 59))) return NaN;
+  return parts.reduce((sum, p) => sum * 60 + Number(p), 0);
+}
+function stamp(n) {
+  const rounded = Math.round(n * 10) / 10;
+  const mins = Math.floor(rounded / 60);
+  const secs = rounded - mins * 60;
+  const whole = Math.floor(secs);
+  const frac = Math.round((secs - whole) * 10);
+  return String(mins).padStart(2, '0') + ':' + String(whole).padStart(2, '0') + (frac ? '.' + frac : '');
+}
+function fmtDiff(d) {
+  const r = Math.round(d * 10) / 10;
+  if (Math.abs(r) < 0.05) return 'точно';
+  return (r > 0 ? '+' : '') + r.toFixed(1) + 'с';
+}
+function updateDurationUI() {
+  const start = seconds($('start').value);
+  const end = seconds($('end').value);
+  const badge = $('selDurBadge');
+  const valid = Number.isFinite(start) && Number.isFinite(end) && end > start;
+  if (!valid) {
+    badge.textContent = 'Выбрано: —';
+    badge.classList.add('invalid');
+  } else {
+    const dur = Math.round((end - start) * 10) / 10;
+    badge.textContent = 'Выбрано: ' + dur.toFixed(1) + ' сек';
+    badge.classList.toggle('invalid', dur > 90);
+  }
+  const slotEl = $('slotInfo');
+  const fitBtn = $('fitSlotBtn');
+  if (Number.isFinite(slotDuration) && slotDuration > 0) {
+    slotEl.hidden = false;
+    fitBtn.hidden = false;
+    fitBtn.textContent = '🎯 Подогнать конец под слот (' + slotDuration.toFixed(1) + 'с)';
+    let diffHtml = '';
+    if (valid) {
+      const diff = (end - start) - slotDuration;
+      const cls = Math.abs(diff) <= 0.15 ? 'ok' : (Math.abs(diff) <= 1.0 ? 'warn' : 'bad');
+      diffHtml = ' <span class="slot-diff ' + cls + '">(' + fmtDiff(diff) + ')</span>';
+    }
+    const label = slotSlideId ? slotSlideId + ' · ' : '';
+    slotEl.innerHTML = 'Слот ' + label + slotDuration.toFixed(1) + ' сек' + diffHtml;
+  } else {
+    slotEl.hidden = true;
+    fitBtn.hidden = true;
+  }
+}
+
+for (const id of ['start', 'end']) {
+  const input = $(id);
+  input.addEventListener('input', updateDurationUI);
+  input.addEventListener('change', updateDurationUI);
+  input.addEventListener('blur', () => {
+    const n = seconds(input.value);
+    if (Number.isFinite(n)) input.value = stamp(n);
+    updateDurationUI();
+  });
+}
+
+$('fitSlotBtn').onclick = () => {
+  if (!Number.isFinite(slotDuration) || slotDuration <= 0) return;
+  let start = seconds($('start').value);
+  if (!Number.isFinite(start)) { start = 0; $('start').value = '00:00'; }
+  $('end').value = stamp(start + slotDuration);
+  updateDurationUI();
+  statusLine('Конец выставлен под слот: ' + $('start').value + ' – ' + $('end').value + ' (' + slotDuration.toFixed(1) + ' сек).');
+};
+
+window.addEventListener('message', event => {
+  if (event.origin !== location.origin) return;
+  const msg = event.data;
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.type === 'yt_slot_info') {
+    slotDuration = Number.isFinite(Number(msg.duration)) ? Number(msg.duration) : null;
+    slotSlideId = typeof msg.slideId === 'string' ? msg.slideId : '';
+    if (slotSlideId && !$('filename').value.trim()) $('filename').placeholder = slotSlideId + '_clip';
+    updateDurationUI();
+  }
+});
+
+if (IS_EMBED) {
+  window.parent.postMessage({ type: 'yt_cutter_ready' }, location.origin);
+}
+updateDurationUI();
+
+function statusLine(message, error = false) {
+  $('status').textContent = message;
+  $('status').classList.toggle('error', error);
+}
+function showClip(blob, name, range) {
+  const url = URL.createObjectURL(blob);
+  const row = document.createElement('li');
+  row.className = 'item';
+  const title = document.createElement('span'), time = document.createElement('time'), link = document.createElement('a');
+  title.className = 'name';
+  title.textContent = name;
+  time.textContent = range;
+  link.textContent = 'Скачать';
+  link.setAttribute('aria-label', 'Скачать ' + name);
+  for (const a of [link, $('download')]) { a.href = url; a.download = name; }
+  row.append(title, time, link);
+  $('clips').prepend(row);
+  clips.unshift({ url, row, blob, name });
+  if (clips.length > 5) {
+    const oldest = clips.pop();
+    oldest.row.remove();
+    URL.revokeObjectURL(oldest.url);
+  }
+  $('history').hidden = IS_EMBED;
+  $('result').hidden = $('player').hidden = false;
+  $('empty').hidden = true;
+  $('outputName').textContent = name;
+  $('range').textContent = range;
+  $('duration').textContent = '';
+  const player = $('player');
+  player.onloadedmetadata = () => {
+    if (Number.isFinite(player.duration)) {
+      $('duration').textContent = Number(player.duration.toFixed(1)).toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' сек';
+    }
+  };
+  player.onerror = () => statusLine('Браузер не открыл видео. Файл можно скачать.', true);
+  player.muted = true;
+  player.src = url;
+  player.play().catch(() => {});
+}
+
+$('cut').onsubmit = async event => {
+  event.preventDefault();
+  if ($('fields').disabled) return;
+  const start = seconds($('start').value), end = seconds($('end').value);
+  if (!Number.isFinite(start + end)) return statusLine('Проверь таймкоды. Используй секунды, ММ:СС(.д) или ЧЧ:ММ:СС(.д).', true);
+  if (end <= start || end - start > 90) return statusLine('Конец должен быть позже старта. Максимум 90 секунд.', true);
+  const data = {
+    url: $('url').value.trim(),
+    start: stamp(start),
+    end: stamp(end),
+    filename: $('filename').value.trim() || slotSlideId || 'clip',
+    crop: $('crop').checked,
+    sepia: $('sepia').checked
+  };
+  $('fields').disabled = true;
+  statusLine('⏳ Скачиваю и режу на сервере...');
+  try {
+    const res = await fetch('/api/cut_youtube', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    if (!res.ok || !res.headers.get('Content-Type')?.startsWith('video/mp4')) {
+      const error = await res.json().catch(() => null);
+      throw new Error(error?.error || 'Сервер не вернул MP4. HTTP ' + res.status);
+    }
+    const blob = await res.blob();
+    if (!blob.size) throw new Error('Сервер вернул пустой файл.');
+    const disposition = res.headers.get('Content-Disposition') || '';
+    const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+    const name = encoded ? decodeURIComponent(encoded[1]) : disposition.match(/filename="([^"]+)"/i)?.[1] || 'clip.mp4';
+    showClip(blob, name, data.start + ' – ' + data.end);
+    if (IS_EMBED && window.parent !== window) {
+      const file = new File([blob], name, { type: 'video/mp4' });
+      try { await sharedClip(file); } catch {}
+      window.parent.postMessage({ type: 'yt_clip_ready', blob, name, duration: null }, location.origin);
+      statusLine('✅ Вырезано и вставлено в текущий слайд студии.');
+    } else {
+      statusLine('Готово. Нажми «⬇ Вставить в текущий слайд» или скачай MP4.');
+    }
+  } catch (error) {
+    statusLine(error instanceof TypeError ? 'Нет связи с сервером. Проверь подключение.' : error.message, true);
+  } finally {
+    $('fields').disabled = false;
+  }
+};
+
+function sharedClip(file) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('redaktor_shared_clipboard', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('clips');
+    open.onerror = () => reject(open.error);
+    open.onblocked = () => reject(new Error('Буфер занят'));
+    open.onsuccess = () => {
+      const db = open.result;
+      try {
+        const tx = db.transaction('clips', file ? 'readwrite' : 'readonly');
+        const store = tx.objectStore('clips');
+        const request = file ? store.put(file, 'latest') : store.get('latest');
+        tx.oncomplete = () => resolve(request.result);
+        tx.onabort = () => reject(tx.error);
+      } catch (error) { reject(error); }
+      finally { db.close(); }
+    };
+  });
+}
+
+$('sendStudio').onclick = async () => {
+  const clip = clips[0];
+  if (!clip) return;
+  const file = new File([clip.blob], clip.name, { type: 'video/mp4' });
+  try {
+    await sharedClip(file);
+  } catch (error) {
+    // non-fatal when embedding, still try postMessage
+  }
+  if (IS_EMBED && window.parent !== window) {
+    const playerDur = Number.isFinite($('player').duration) ? $('player').duration : null;
+    window.parent.postMessage({ type: 'yt_clip_ready', blob: clip.blob, name: clip.name, duration: playerDur }, location.origin);
+    statusLine('✅ Отправлено в текущий слайд студии и сохранено в общий буфер.');
+  } else {
+    statusLine('Сохранено. В студии наведи курсор на слайд и нажми Ctrl+V (или Ctrl+Shift+V).');
+  }
+};
+</script>
+</body>
+</html>

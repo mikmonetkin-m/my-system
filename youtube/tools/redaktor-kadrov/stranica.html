@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Редактор кадров</title>
+<style>
+:root{--bg:#16171a;--card:#202226;--line:#34373c;--tx:#f1efe9;--mut:#9a9890;--acc:#E87A3E;--ok:#5bbf7a;--bad:#ff8a65}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#16171aee;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 16px}
+header .t{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header a{color:var(--mut);text-decoration:none}
+h1{font-size:19px;margin:0}.tabs{display:flex;gap:8px;margin-top:8px}
+.tab{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--tx);font:inherit;cursor:pointer}
+.tab.on{background:var(--acc);color:#16171a;border-color:var(--acc);font-weight:700}
+main{max-width:1180px;margin:0 auto;padding:16px}
+.hint{color:var(--mut);font-size:14px;margin:4px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.card{background:var(--card);border:2px solid transparent;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card.on{border-color:var(--acc)}
+.pic{aspect-ratio:16/9;background:#0e0f11;display:grid;place-items:center;color:var(--mut);font-size:13px;text-align:center;padding:0;position:relative;cursor:pointer}
+.pic{overflow:hidden}.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.pic.drop{outline:3px dashed var(--acc);outline-offset:-6px}
+.pic .empty{padding:14px}
+.body{padding:12px;display:flex;flex-direction:column;gap:8px;flex:1}
+.name{font-weight:700;font-size:17px}.desc{color:var(--mut);font-size:14px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+button.b{font:inherit;font-size:14px;padding:8px 11px;border-radius:9px;border:1px solid var(--line);background:#2a2d32;color:var(--tx);cursor:pointer}
+button.b:hover{border-color:var(--mut)}button.main{background:var(--acc);color:#16171a;border-color:var(--acc);font-weight:700}
+button.ok.on{background:var(--ok);color:#10140f;border-color:var(--ok)}button.bad.on{background:var(--bad);color:#1a0f0c;border-color:var(--bad)}
+details{font-size:13px;color:var(--mut)}details summary{cursor:pointer}
+pre{white-space:pre-wrap;background:#141518;padding:8px;border-radius:8px;color:#d8d5cc;margin:6px 0 0}
+textarea,input.k{width:100%;font:13px/1.4 ui-monospace,monospace;background:#141518;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px}
+input.k{font:14px system-ui}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:14px}
+.bar .sp{flex:1}.cnt{color:var(--mut);font-size:14px}
+.num{position:absolute;left:8px;top:8px;background:#000a;color:#fff;font-weight:800;border-radius:8px;padding:2px 9px;font-size:15px}
+.st{position:absolute;right:8px;top:8px;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700}
+.st.ok{background:var(--ok);color:#10140f}.st.bad{background:var(--bad);color:#1a0f0c}
+.blok{font-size:12px;color:var(--acc);text-transform:uppercase;letter-spacing:.04em}
+.golos{font-size:13px;color:var(--mut);font-style:italic}
+.scena{font-size:15px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#000;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;z-index:9}
+.toast.on{opacity:.92}
+.sel{outline:2px solid var(--acc)}
+#big{position:fixed;inset:0;background:#000e;display:none;place-items:center;z-index:8}#big img{max-width:96vw;max-height:92vh}
+</style></head><body>
+<header><div class="t"><a href="/">← выпуски</a><h1 id="ttl">…</h1></div>
+<div class="tabs"><button class="tab on" data-t="stil">1. Стиль</button><button class="tab" data-t="kadry">2. Кадры</button></div></header>
+<main id="m"></main>
+<div id="big" onclick="this.style.display='none'"><img></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+<script>
+const V = location.pathname.split('/')[2];
+let D = null, tab = 'stil', flt = 'all', active = null; // active = {s, k} — куда вставлять картинку по Ctrl+V
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
+async function load(){const r=await fetch('/api/v/'+V);if(r.status==401)return location.reload();D=await r.json();render()}
+async function post(b){const r=await fetch('/api/sostoyanie/'+V,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)return toast(j.error);D=j;render()}
+function copy(t){navigator.clipboard.writeText(t).then(()=>toast('Скопировано'),()=>{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove();toast('Скопировано')})}
+function img(s,k){const m=D.imgs[s+'/'+k];return m?`<img loading="lazy" src="/img/${V}/${s}/${k}?t=${m}">`:''}
+async function upload(s,k,f){
+  if(!f)return; toast('Загружаю…');
+  const r=await fetch(`/api/upload/${V}/${s}/${k}`,{method:'POST',headers:{'Content-Type':f.type||'image/png'},body:f});
+  const j=await r.json(); if(!r.ok)return toast(j.error); toast('Картинка сохранена'); load();
+}
+async function clip(s,k){
+  setActive(s,k);
+  try{
+    const items=await navigator.clipboard.read();
+    for(const it of items){const t=it.types.find(x=>x.startsWith('image/'));if(t){const b=await it.getType(t);return upload(s,k,new File([b],'clip.png',{type:t}))}}
+    toast('В буфере нет картинки — в Gemini нажми «Копировать изображение»');
+  }catch(e){toast('Браузер не дал прочитать буфер: разреши доступ или нажми Ctrl+V')}
+}
+function pick(s,k){active={s,k};const f=$('#file');f.value='';f.onchange=()=>upload(s,k,f.files[0]);f.click()}
+function big(s,k){if(!D.imgs[s+'/'+k])return pick(s,k);const b=$('#big');b.querySelector('img').src=`/full/${V}/${s}/${k}?t=${D.imgs[s+'/'+k]}`;b.style.display='grid'}
+function setActive(s,k){active={s,k};document.querySelectorAll('.sel').forEach(e=>e.classList.remove('sel'));const e=document.getElementById('p-'+s+'-'+k);e&&e.classList.add('sel')}
+document.addEventListener('paste',e=>{if(!active||!document.getElementById('p-'+active.s+'-'+active.k))return toast('Сначала нажми на нужную картинку');const it=[...e.clipboardData.items].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();upload(active.s,active.k,it.getAsFile())}});
+function dnd(el,s,k){el.ondragover=e=>{e.preventDefault();el.classList.add('drop')};el.ondragleave=()=>el.classList.remove('drop');
+  el.ondrop=e=>{e.preventDefault();el.classList.remove('drop');upload(s,k,e.dataTransfer.files[0])}}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{tab=b.dataset.t;active=null;render()});
+
+function renderStil(){
+  const P=D.plan, st=D.st, pk=P.proba_kadr, kad=P.kadry.find(k=>k.id==pk);
+  let h=`<div class="hint">Одна и та же сцена — «${esc(kad.scena)}» (кадр ${P.kadry.indexOf(kad)+1}) — в ${P.stili.length} стилях. Скопируй промпт → сделай в Gemini → в Gemini «Копировать изображение» → здесь «📋 Вставить из буфера». Потом нажми «Выбрать этот стиль» — по нему пойдут все кадры.</div><div class="grid">`;
+  for(const s of P.stili){
+    const on=st.vybran_stil==s.id, kom=(st.stili[s.id]||{}).komment||'';
+    h+=`<div class="card ${on?'on':''}"><div class="pic" id="p-${s.id}-${pk}" onclick="setActive('${s.id}','${pk}');big('${s.id}','${pk}')">${img(s.id,pk)||'<div class="empty">Нет картинки.<br>Скопируй промпт, сделай в Gemini и загрузи</div>'}<span class="num">${s.id}</span></div>
+    <div class="body"><div class="name">${s.id}. ${esc(s.nazvanie)} ${on?'· выбран':''}</div><div class="desc">${esc(s.opisanie)}</div>
+    <details><summary>Промпт</summary><pre>${esc(s.polny)}</pre></details>
+    <input class="k" placeholder="Комментарий к стилю" value="${esc(kom)}" onchange="post({op:'stil_komment',id:'${s.id}',komment:this.value})">
+    <div class="btns"><button class="b" onclick="copy(D.plan.stili.find(x=>x.id=='${s.id}').polny)">Скопировать промпт</button>
+    <button class="b main" onclick="clip('${s.id}','${pk}')">📋 Вставить из буфера</button><button class="b" onclick="pick('${s.id}','${pk}')">Файл</button>
+    <button class="b main" onclick="post({op:'stil',id:'${s.id}'})">${on?'✓ Выбран':'Выбрать этот стиль'}</button></div></div></div>`;
+  }
+  h+='</div>'; $('#m').innerHTML=h;
+  for(const s of P.stili)dnd(document.getElementById('p-'+s.id+'-'+pk),s.id,pk);
+}
+
+function renderKadry(){
+  const P=D.plan, st=D.st, sid=st.vybran_stil;
+  if(!sid){$('#m').innerHTML='<div class="bar">Сначала выбери стиль на вкладке «1. Стиль» — промпты кадров соберутся под него.</div>';return}
+  const S=P.stili.find(s=>s.id==sid);
+  const ks=P.kadry, gotovo=ks.filter(k=>D.imgs[sid+'/'+k.id]).length, ok=ks.filter(k=>(st.kadry[k.id]||{}).status=='ok').length, bad=ks.filter(k=>(st.kadry[k.id]||{}).status=='redo').length;
+  let h=`<div class="bar"><b>Стиль: ${esc(S.nazvanie)}</b><span class="cnt">картинок ${gotovo}/${ks.length} · ок ${ok} · переделать ${bad}</span><span class="sp"></span>
+  <select class="b" onchange="flt=this.value;render()" style="font:inherit;padding:7px;border-radius:9px;background:#2a2d32;color:var(--tx);border:1px solid var(--line)">
+   <option value="all" ${flt=='all'?'selected':''}>Все</option><option value="net" ${flt=='net'?'selected':''}>Без картинки</option><option value="redo" ${flt=='redo'?'selected':''}>На переделку</option></select>
+  <button class="b" onclick="copyAll()">Скопировать все промпты</button>
+  <a href="/zip/${V}/${sid}"><button class="b">Скачать все картинки (ZIP)</button></a></div><div class="grid">`;
+  ks.forEach((k,i)=>{
+    const z=st.kadry[k.id]||{}, has=D.imgs[sid+'/'+k.id];
+    if(flt=='net'&&has)return; if(flt=='redo'&&z.status!='redo')return;
+    const badge=z.status=='ok'?'<span class="st ok">ок</span>':z.status=='redo'?'<span class="st bad">переделать</span>':'';
+    h+=`<div class="card"><div class="pic" id="p-${sid}-${k.id}" onclick="setActive('${sid}','${k.id}');big('${sid}','${k.id}')">${img(sid,k.id)||'<div class="empty">Нет картинки</div>'}<span class="num">${i+1}</span>${badge}</div>
+    <div class="body"><div class="blok">${esc(k.blok)}</div><div class="scena">${esc(k.scena)}</div>${k.golos?`<div class="golos">«${esc(k.golos)}»</div>`:""}
+    <details><summary>Промпт ${z.prompt?'(правлен)':''}</summary><textarea rows="5" id="t-${k.id}">${esc(k.prompt_tek)}</textarea>
+      <button class="b" style="margin-top:6px" onclick="post({op:'kadr',id:'${k.id}',prompt:document.getElementById('t-${k.id}').value})">Сохранить промпт</button></details>
+    <input class="k" placeholder="Что поправить" value="${esc(z.komment||'')}" onchange="post({op:'kadr',id:'${k.id}',komment:this.value})">
+    <div class="btns"><button class="b" onclick="copy(D.plan.kadry[${i}].polny)">Промпт</button><button class="b main" onclick="clip('${sid}','${k.id}')">📋 Вставить</button><button class="b" onclick="pick('${sid}','${k.id}')">Файл</button>
+    <button class="b ok ${z.status=='ok'?'on':''}" onclick="post({op:'kadr',id:'${k.id}',status:'${z.status=='ok'?'':'ok'}'})">✓ ок</button>
+    <button class="b bad ${z.status=='redo'?'on':''}" onclick="post({op:'kadr',id:'${k.id}',status:'${z.status=='redo'?'':'redo'}'})">↺ переделать</button></div></div></div>`;
+  });
+  h+='</div>'; $('#m').innerHTML=h;
+  ks.forEach(k=>{const e=document.getElementById('p-'+sid+'-'+k.id);e&&dnd(e,sid,k.id)});
+}
+function copyAll(){copy(D.plan.kadry.map((k,i)=>`${i+1}. ${k.polny}`).join('\n\n'))}
+
+function render(){
+  $('#ttl').textContent=D.plan.vypusk+' — '+D.plan.nazvanie;
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
+  document.querySelector('[data-t=kadry]').textContent='2. Кадры ('+D.plan.kadry.length+')';
+  tab=='stil'?renderStil():renderKadry();
+  if(active)setActive(active.s,active.k);
+}
+load();
+</script></body></html>

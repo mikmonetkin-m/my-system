@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face {font-family: CardSans; src: url("./card.ttf"); font-weight: 400 800;}
+html,body {margin:0; width:1920px; height:1080px; overflow:hidden; background:#0D1015;}
+#main {position:relative; width:1920px; height:1080px; isolation:isolate;}
+.texture {position:absolute; inset:0; width:100%; height:100%; opacity:@@GRAIN_OPACITY@@; pointer-events:none;}
+.line {position:absolute; margin:0; left:170px; right:170px; text-align:center; font-family:CardSans,sans-serif;
+  font-weight:700; line-height:1.14; color:#F9F4E9; white-space:pre-line; overflow-wrap:anywhere; opacity:0;}
+#top {bottom:670px; font-size:@@TOP_SIZE@@px;}
+#bottom {top:655px; font-size:@@BOTTOM_SIZE@@px;}
+.arrow {position:absolute; left:880px; top:435px; width:160px; height:195px;}
+#stroke {stroke:#FFC36D; stroke-width:8; stroke-linecap:round; stroke-linejoin:round;
+  fill:none; stroke-dasharray:1; stroke-dashoffset:1;}
+</style>
+</head>
+<body>
+<div id="main" data-composition-id="main" data-start="0" data-duration="@@DURATION@@" data-width="1920" data-height="1080" data-fps="30">
+  <svg class="texture" viewBox="0 0 1920 1080" aria-hidden="true">
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="3" seed="37" stitchTiles="stitch"/></filter>
+    <rect width="1920" height="1080" filter="url(#grain)"/>
+  </svg>
+  <p class="line" id="top">@@TOP_TEXT@@</p>
+  <svg class="arrow" viewBox="0 0 160 195" aria-hidden="true">
+    <path id="stroke" pathLength="1" d="M80 10 C50 50 108 90 80 169 L56 144 M80 169 L104 144"/>
+  </svg>
+  <p class="line" id="bottom">@@BOTTOM_TEXT@@</p>
+</div>
+<script>
+const ease = 'cubic-bezier(.22,.75,.25,1)';
+const fade = [{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'translateY(0)'}];
+const animations = [
+  document.querySelector('#top').animate(fade, {delay:0,duration:@@TOP_FADE@@,easing:ease,fill:'both'}),
+  document.querySelector('#stroke').animate([{strokeDashoffset:'1'},{strokeDashoffset:'0'}],
+    {delay:@@ARROW_DELAY@@,duration:@@ARROW_DURATION@@,easing:ease,fill:'both'}),
+  document.querySelector('#bottom').animate(fade,
+    {delay:@@BOTTOM_DELAY@@,duration:@@BOTTOM_FADE@@,easing:ease,fill:'both'}),
+];
+animations.forEach(animation => { animation.pause(); animation.currentTime = 0; });
+window.seekCard = time => animations.forEach(animation => { animation.currentTime = time; });
+</script>
+</body>
+</html>

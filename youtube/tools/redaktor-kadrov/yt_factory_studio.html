@@ -1,0 +1,2408 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YT_Factory Studio — Универсальный плеер (одно окно для всех выпусков)</title>
+<style>
+  :root {
+    --bg: #0b0e13;
+    --panel: #141922;
+    --panel2: #1b222e;
+    --border: #2a3342;
+    --accent: #e05a3f;
+    --blue: #2f81f7;
+    --green: #2ea043;
+    --warn: #d29922;
+    --danger: #da3633;
+    --purple: #8957e5;
+    --text: #e6edf3;
+    --muted: #8b949e;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px; overflow-x: hidden; overflow-y: auto;
+  }
+
+  ::-webkit-scrollbar { width: 10px; height: 14px; }
+  ::-webkit-scrollbar-track { background: #0e131b; border-radius: 6px; }
+  ::-webkit-scrollbar-thumb { background: #3b475c; border-radius: 6px; border: 2px solid #0e131b; }
+  ::-webkit-scrollbar-thumb:hover { background: #58a6ff; }
+
+  .topbar {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 8px 14px; display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap;
+  }
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .logo { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 7px; }
+  .tag { background: #1f3b5c; color: #79c0ff; font-size: 11px; padding: 2px 8px; border-radius: 5px; font-weight: 700; }
+  .tag-v4 { background: #1c3a24; color: #7ee787; font-size: 10.5px; padding: 2px 6px; border-radius: 5px; font-weight: 700; border: 1px solid #2ea043; }
+
+  .input-sm {
+    background: #0b0e13; border: 1px solid var(--border); color: var(--text);
+    border-radius: 6px; padding: 5px 8px; font-size: 12px; min-width: 0;
+  }
+  .btn {
+    border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px;
+    font-size: 12px; font-weight: 600; cursor: pointer; color: #fff;
+    background: #252e3d; white-space: nowrap; transition: background .12s;
+  }
+  .btn:hover:not(:disabled) { background: #323f54; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-green { background: var(--green); border-color: var(--green); }
+  .btn-green:hover:not(:disabled) { background: #3fb950; }
+  .btn-blue { background: var(--blue); border-color: var(--blue); }
+  .btn-blue:hover:not(:disabled) { background: #4493f8; }
+  .btn-purple { background: #6e40c9; border-color: #8957e5; }
+  .btn-purple:hover:not(:disabled) { background: #8957e5; }
+  .btn-amber { background: #9e6a03; border-color: #d29922; color: #fff; }
+  .btn-amber:hover:not(:disabled) { background: #d29922; }
+  .btn-danger { background: rgba(218,54,51,.18); border-color: var(--danger); color: #ff7b72; }
+  .btn-danger:hover:not(:disabled) { background: var(--danger); color: #fff; }
+  .btn-xs { padding: 3px 7px; font-size: 11px; border-radius: 5px; }
+
+  /* Server status bar */
+  .server-bar {
+    background: #0f1520; border-bottom: 1px solid #222d3d;
+    padding: 5px 14px; display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; font-size: 12px;
+  }
+  .srv-dot { width: 8px; height: 8px; border-radius: 50%; background: #8b949e; display: inline-block; }
+  .srv-dot.ok { background: #3fb950; box-shadow: 0 0 6px #3fb950; }
+  .srv-dot.err { background: #f85149; }
+
+  /* Upper area */
+  .upper {
+    display: flex; align-items: stretch; padding: 10px 14px;
+    background: #0f131a; border-bottom: 1px solid var(--border); gap: 0;
+  }
+  .monitor-col {
+    width: 460px; min-width: 300px; max-width: 72vw; flex-shrink: 0;
+    display: flex; flex-direction: column; gap: 8px; padding-right: 6px;
+  }
+  .splitter-v {
+    width: 8px; cursor: ew-resize; background: #1b222e;
+    border-left: 1px solid #2a3342; border-right: 1px solid #2a3342;
+    margin: 0 8px; border-radius: 4px; flex-shrink: 0;
+  }
+  .splitter-v:hover, .splitter-v.dragging { background: #2f81f7; }
+
+  .monitor {
+    width: 100%; aspect-ratio: 16/9; background: #05070a;
+    border: 1px solid #2b3444; border-radius: 8px; position: relative;
+    overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--muted);
+  }
+  .monitor-stage {
+    position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .monitor-stage img, .monitor-stage video {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    transform-origin: center center; pointer-events: none;
+  }
+  .monitor-ghost {
+    position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden;
+    pointer-events: none; z-index: 3; display: none;
+  }
+  .monitor-ghost img, .monitor-ghost canvas {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+
+  /* CapCut-style live transition animations (400ms, matching CONTRACT v4.0) */
+  @keyframes trFadeOut { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes trSmoothLeftOut { from { transform: translateX(0%); } to { transform: translateX(-100%); } }
+  @keyframes trSmoothLeftIn { from { transform: translateX(100%); } to { transform: translateX(0%); } }
+
+  .anim-fade-out { animation: trFadeOut 0.4s ease-out forwards; }
+  .anim-sl-out { animation: trSmoothLeftOut 0.4s cubic-bezier(.25,.8,.25,1) forwards; }
+  .anim-sl-in { animation: trSmoothLeftIn 0.4s cubic-bezier(.25,.8,.25,1) forwards; }
+
+  .monitor.crop-mode { outline: 2.5px dashed #ffc36d; cursor: grab; }
+  .monitor.crop-mode:active { cursor: grabbing; }
+  .monitor-hud {
+    position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,.78);
+    padding: 2px 7px; border-radius: 5px; font-family: monospace; font-size: 11px; color: #fff; z-index: 6;
+  }
+  .monitor-tr-badge {
+    position: absolute; top: 6px; right: 6px; background: rgba(47,129,247,.88);
+    padding: 2px 7px; border-radius: 5px; font-size: 10.5px; font-weight: 700; color: #fff; z-index: 6;
+    display: none;
+  }
+  .monitor-gfx {
+    position: absolute; left: 16px; right: 16px; bottom: 14px;
+    pointer-events: none; z-index: 5; display: none;
+  }
+  .monitor-gfx.top-left { bottom: auto; top: 32px; text-align: left; }
+  .monitor-gfx-pill {
+    display: inline-block; color: #F9F4E9; font-weight: 700; font-size: 14px;
+    letter-spacing: 0.4px; text-shadow: 0 2px 8px rgba(0,0,0,0.95);
+    border-left: 3px solid #FFC36D; padding: 2px 8px; background: rgba(11,14,19,0.55); border-radius: 0 4px 4px 0;
+  }
+  .monitor-crop-hint {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    background: rgba(158,106,3,0.92); color: #fff; font-size: 11.5px; font-weight: 700;
+    padding: 4px 10px; border-radius: 6px; z-index: 7; display: none; white-space: nowrap;
+  }
+  .monitor.crop-mode .monitor-crop-hint { display: block; }
+
+  .inspector {
+    flex: 1; min-width: 300px;
+    display: grid; grid-template-columns: 1fr 1.15fr; gap: 10px;
+  }
+  @media (max-width: 1120px) { .inspector { grid-template-columns: 1fr; } }
+  .insp-box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 9px;
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; min-width: 0;
+  }
+  .insp-title {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted);
+    font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  textarea.inp-area {
+    width: 100%; background: #0b0e13; border: 1px solid var(--border); color: var(--text);
+    border-radius: 6px; padding: 7px 9px; font-family: inherit; font-size: 12px; resize: vertical;
+  }
+  .prompt-area {
+    font-family: ui-monospace, monospace !important; font-size: 12px !important;
+    line-height: 1.45; color: #b8c7d9 !important; flex: 1; min-height: 155px;
+  }
+  .field-lbl { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+  .tl-toolbar {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 7px 14px; display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap;
+  }
+  .tl-scroll {
+    overflow-x: scroll; overflow-y: visible; position: relative;
+    padding: 6px 60px 16px 14px; background: #0c0f15; border-bottom: 1px solid var(--border);
+  }
+  .tl-canvas-wrap { position: relative; min-width: 100%; }
+  .playhead {
+    position: absolute; top: 0; bottom: 0; width: 2px; background: #ff4d4f; z-index: 25; pointer-events: none;
+  }
+  .playhead::before {
+    content: ""; position: absolute; top: 0; left: -5px;
+    border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 9px solid #ff4d4f;
+  }
+
+  .track-label {
+    position: sticky; left: 0; display: inline-block; background: rgba(20,25,34,.95);
+    border: 1px solid var(--border); color: var(--muted); font-size: 10.5px; font-weight: 700;
+    padding: 2px 7px; border-radius: 4px; margin: 5px 0 3px; z-index: 15; text-transform: uppercase;
+  }
+  #rulerCanvas { display: block; height: 24px; cursor: pointer; background: #121721; border-bottom: 1px solid var(--border); }
+  .wave-track { position: relative; height: 68px; background: #0e141f; border: 1px solid #222c3c; border-radius: 6px; overflow: hidden; cursor: pointer; }
+  #waveCanvas { display: block; height: 68px; }
+  .wave-empty { position: sticky; left: 16px; top: 24px; color: var(--muted); font-size: 12px; pointer-events: none; }
+
+  .slides-track { position: relative; height: 204px; margin-top: 2px; background: #10151e; border: 1px solid #232c3b; border-radius: 6px; }
+  .slide-block {
+    position: absolute; top: 4px; bottom: 4px; background: var(--panel2);
+    border: 2px solid #303b4d; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden;
+    cursor: pointer; user-select: none;
+  }
+  .slide-block.has-img { border-color: #2c6b3f; }
+  .slide-block.has-vid { border-color: #8957e5; }
+  .slide-block.selected { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(47,129,247,.42); z-index: 8; }
+  .slide-block.dragover { border-color: #58a6ff; background: rgba(47,129,247,.18); }
+
+  .sb-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 3px;
+    padding: 3px 5px; background: rgba(11,14,19,.92); font-size: 10px; flex-shrink: 0;
+  }
+  .sb-id { font-weight: 800; color: #fff; background: var(--accent); padding: 1px 4px; border-radius: 4px; white-space: nowrap; }
+  .sb-id.ev { background: #1f6feb; }
+  .sb-id.vid { background: #6e40c9; }
+  .sb-menu-btn {
+    background: #222b3a; border: 1px solid #374357; color: #e6edf3;
+    border-radius: 4px; font-size: 11px; line-height: 1; padding: 2px 5px; cursor: pointer; font-weight: 700;
+  }
+  .sb-menu-btn:hover { background: var(--blue); border-color: var(--blue); }
+
+  .sb-img {
+    flex: 1; position: relative; background: #0a0d12; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    color: var(--muted); font-size: 10px; text-align: center; padding: 4px;
+  }
+  .sb-img img, .sb-img video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .sb-dual-btns { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 100px; }
+  .sb-pick-btn {
+    border-radius: 5px; padding: 3px 4px; font-size: 10px; font-weight: 700;
+    cursor: pointer; border: 1px solid transparent; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .sb-pick-photo { background: rgba(47,129,247,0.22); border-color: #388bfd; color: #79c0ff; }
+  .sb-pick-photo:hover { background: var(--blue); color: #fff; }
+  .sb-pick-video { background: rgba(137,87,229,0.24); border-color: #8957e5; color: #d2a8ff; }
+  .sb-pick-video:hover { background: #6e40c9; color: #fff; }
+
+  .sb-foot {
+    padding: 2px 5px; background: #131822; font-size: 10px; color: #c9d1d9;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid #222a38;
+    display: flex; justify-content: space-between; gap: 4px;
+  }
+  .resize-handle {
+    position: absolute; top: 0; right: -4px; width: 10px; bottom: 0; cursor: ew-resize; z-index: 12;
+  }
+  .resize-handle:hover, .resize-handle.dragging { background: rgba(47,129,247,.75); }
+
+  /* CapCut-style transition button right on the seam between two slides */
+  .seam-tr-btn {
+    position: absolute; top: 50%; transform: translate(-50%, -50%);
+    min-width: 24px; height: 24px; padding: 0 5px;
+    border-radius: 6px; border: 1.5px solid #485468;
+    background: #0d1117; color: #c9d1d9; font-weight: 800; font-size: 11px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 18; box-shadow: 0 2px 8px rgba(0,0,0,0.7);
+  }
+  .seam-tr-btn:hover { border-color: #58a6ff; background: #1f3b5c; color: #fff; transform: translate(-50%, -50%) scale(1.1); }
+  .seam-tr-btn.tr-fade { border-color: #2f81f7; color: #79c0ff; background: #102038; }
+  .seam-tr-btn.tr-smoothleft { border-color: #d29922; color: #ffc36d; background: #2b210e; }
+  .seam-tr-btn.tr-cut { border-color: #3c4657; color: #8b949e; }
+
+  .music-track {
+    position: relative; height: 46px; background: #101620;
+    border: 1px solid #2a3c4f; border-radius: 6px; overflow: hidden;
+    display: flex; align-items: center; padding: 0 10px; gap: 10px;
+  }
+
+  /* Visual Video Trimmer */
+  .trim-banner {
+    display: none; background: #141224;
+    border-top: 2px solid #8957e5; border-bottom: 1px solid #2f284f;
+    padding: 10px 14px; flex-direction: column; gap: 8px;
+  }
+  .trim-banner.show { display: flex; }
+  .trim-banner-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+  .trim-track { position: relative; height: 34px; background: #0b0e16; border: 1px solid #3c3463; border-radius: 6px; user-select: none; touch-action: none; }
+  .trim-sel { position: absolute; top: 0; bottom: 0; background: rgba(255, 195, 109, 0.25); border-top: 2px solid #ffc36d; border-bottom: 2px solid #ffc36d; pointer-events: none; }
+  .trim-handle { position: absolute; top: -2px; bottom: -2px; width: 14px; background: #ffc36d; border: 1.5px solid #0b0e13; border-radius: 4px; cursor: ew-resize; z-index: 4; transform: translateX(-50%); }
+
+  /* Compact Bottom Slide Dock */
+  .slide-dock {
+    background: #121721; border-top: 1px solid #2a3342;
+    padding: 8px 14px 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .dock-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid #222b3a; padding-bottom: 6px; }
+  .dock-tab { background: #1b222e; border: 1px solid #2c3647; color: #c9d1d9; border-radius: 6px; padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .dock-tab:hover { background: #263042; color: #fff; }
+  .dock-tab.active { background: #1f3b5c; border-color: #388bfd; color: #fff; }
+  .dock-slide-badge { margin-left: auto; font-family: monospace; font-size: 11.5px; color: #ffc36d; background: #1b2029; border: 1px solid #3c3422; padding: 3px 9px; border-radius: 5px; }
+  .dock-panel { display: none; padding: 4px 2px; }
+  .dock-panel.active { display: block; }
+
+  /* Context / Transition popups */
+  .popup-menu {
+    position: fixed; background: #161b22; border: 1px solid #30363d; border-radius: 8px;
+    padding: 5px; min-width: 210px; box-shadow: 0 12px 32px rgba(0,0,0,0.7);
+    z-index: 999; display: none; flex-direction: column; gap: 2px;
+  }
+  .popup-menu.show { display: flex; }
+  .ctx-item {
+    background: transparent; border: none; color: #e6edf3; text-align: left;
+    padding: 7px 10px; border-radius: 5px; font-size: 12.5px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .ctx-item:hover { background: #21262d; }
+  .ctx-item.active-opt { background: #1f3b5c; color: #fff; font-weight: 700; }
+  .ctx-item.danger { color: #ff7b72; }
+  .ctx-item.danger:hover { background: #da3633; color: #fff; }
+  .ctx-sep { height: 1px; background: #30363d; margin: 3px 4px; }
+
+  /* Full Script Modal */
+  .modal-bg {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+    z-index: 300; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-card {
+    background: #141922; border: 1px solid #303a4b; border-radius: 12px;
+    max-width: 920px; width: 100%; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-head {
+    padding: 12px 16px; border-bottom: 1px solid #2a3342;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .script-list {
+    flex: 1; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .script-row {
+    background: #0d1118; border: 1px solid #242d3b; border-radius: 8px; padding: 8px 10px;
+    display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: start;
+  }
+  .script-row.cur { border-color: #2f81f7; background: #111a29; }
+  .script-meta { display: flex; flex-direction: column; gap: 4px; font-family: monospace; font-size: 11px; }
+  .script-row textarea {
+    width: 100%; background: #080b10; border: 1px solid #222b3a; color: #e6edf3;
+    border-radius: 6px; padding: 6px 8px; font-family: inherit; font-size: 13px; line-height: 1.45; resize: vertical; min-height: 48px;
+  }
+
+  .toast {
+    position: fixed; bottom: 16px; right: 16px; background: var(--green); color: #fff;
+    padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 9999;
+  }
+  .toast.show { opacity: 1; }
+
+  .drop-zone-overlay {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.88);
+    border: 4px dashed #58a6ff; z-index: 9500;
+    display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px;
+    color: #fff; font-size: 22px; font-weight: 800; pointer-events: none;
+  }
+  .drop-zone-overlay.show { display: flex; }
+  .drop-zone-overlay span { font-size: 14px; font-weight: 500; color: #b8c7d9; }
+  .empty-banner {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; padding: 14px; text-align: center; color: #c9d1d9; width: 100%; height: 100%;
+  }
+  .empty-banner b { color: #79c0ff; font-size: 14px; }
+  .empty-banner small { color: var(--muted); font-size: 11.5px; max-width: 310px; line-height: 1.4; }
+  .srv-toggle-btn {
+    background: #1b2433; border: 1px solid #2d3b52; color: #9ecbff;
+    border-radius: 5px; padding: 3px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  }
+  .srv-toggle-btn:hover { background: #26344a; }
+  .srv-advanced { display: none; width: 100%; padding-top: 6px; border-top: 1px solid #202a38; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .srv-advanced.show { display: flex; }
+
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="row">
+    <div class="logo">YT_Factory <span class="tag">Универсальный плеер</span></div>
+    <input id="projectIdInput" class="input-sm" style="width:155px" value="new_video_01" title="Короткое имя папки выпуска (латиницей)">
+    <button class="btn btn-amber" onclick="document.getElementById('universalLoader').click()" title="Открыть любой файл выпуска: .json, .txt, .zip, озвучку .mp3/.wav или пачку картинок/видео">📂 Открыть выпуск</button>
+    <input id="universalLoader" type="file" multiple accept=".json,.txt,.zip,audio/*,image/*,video/*,application/json,text/plain,application/zip" style="display:none" onchange="handleUniversalFileInput(event)">
+    <button class="btn" onclick="openPasteJsonModal()" title="Вставить код выпуска (JSON) напрямую, если файл потерялся в Загрузках">📋 Вставить код</button>
+    <button class="btn" id="undoBtn" onclick="undo()" disabled title="Отменить (Ctrl+Z)">↩</button>
+    <button class="btn" id="redoBtn" onclick="redo()" disabled title="Вернуть (Ctrl+Shift+Z)">↪</button>
+    <button class="btn" onclick="startBlankProject()" title="Очистить всё и начать пустой ролик">🆕 Пустой</button>
+    <button class="btn" onclick="saveStudioDraftJson()" title="Сохранить рабочий файл с промптами к себе">💾 Черновик</button>
+  </div>
+  <div class="row">
+    <button class="btn btn-amber" onclick="openScriptModal()" title="Весь сценарий ролика + копирование чистого текста для озвучки">📝 Сценарий и озвучка</button>
+    <button class="btn btn-blue" onclick="document.getElementById('audioInput').click()">🎙 Озвучка (.mp3)</button>
+    <input id="audioInput" type="file" accept="audio/*" style="display:none" onchange="handleAudioFile(this.files[0])">
+    <button class="btn btn-danger" id="delAudioBtn" onclick="removeAudio()" disabled>🗑 Звук</button>
+    <button class="btn" onclick="document.getElementById('bulkInput').click()">🖼 Фото/Видео</button>
+    <input id="bulkInput" type="file" multiple accept="image/*,video/*" style="display:none" onchange="handleBulkFiles(this.files); this.value=''">
+    <button class="btn btn-blue" onclick="exportToFolder()" title="Сохранить готовые переименованные файлы в папку на компьютере (для Google Диска)">📁 В папку</button>
+    <button class="btn btn-green" onclick="exportZip()" title="Собрать все файлы в один архив .zip для отправки на сервер">📦 Скачать архив</button>
+    <button class="btn btn-purple" id="sendServerBtn" onclick="submitToServer()" title="Отправить сразу на сервер hermes-01 (если он подключён)">🚀 На сервер</button>
+  </div>
+</div>
+
+<!-- Compact status bar with collapsible technical settings -->
+<div class="server-bar">
+  <div class="row" style="gap:10px">
+    <span id="srvStatusText" style="color:#c9d1d9;font-size:12px">Перетащи файл выпуска (.json / .zip), озвучку (.mp3) или картинки прямо в это окно</span>
+  </div>
+  <div class="row">
+    <span id="srvDotWrap" style="color:var(--muted);font-size:11.5px"><span class="srv-dot" id="srvDot"></span> сервер</span>
+    <button class="srv-toggle-btn" onclick="document.getElementById('srvAdvanced').classList.toggle('show')">⚙ Настройки сервера</button>
+  </div>
+  <div class="srv-advanced" id="srvAdvanced">
+    <div class="row" id="externalServerAuth" style="width:100%;gap:8px;flex-wrap:wrap">
+      <span class="field-lbl">Адрес редактора:</span>
+      <input id="serverUrlInput" class="input-sm" style="width:280px;font-family:monospace;font-size:11.5px" value="" placeholder="https://адрес-редактора/api/submit_pack" onchange="saveServerPrefs()" oninput="saveServerPrefs()">
+      <span class="field-lbl">Токен Studio (24 ч):</span>
+      <input id="studioTokenInput" type="password" class="input-sm" style="width:220px;font-family:monospace;font-size:11.5px" value="" placeholder="Вставь токен (не нужен на том же HTTPS)" onchange="saveServerPrefs()" oninput="saveServerPrefs()">
+      <button class="btn btn-xs" type="button" onclick="toggleTokenVisibility()" id="toggleTokenBtn" title="Показать или скрыть токен">👁</button>
+      <button class="btn btn-xs btn-danger" type="button" onclick="clearStudioToken()" title="Очистить сохранённый токен">✕</button>
+      <label class="field-lbl" style="display:flex;align-items:center;gap:4px;cursor:pointer" title="Сохранить токен в localStorage этого браузера">
+        <input type="checkbox" id="rememberTokenChk" checked onchange="saveServerPrefs()"> Запомнить (24 ч)
+      </label>
+      <button class="btn btn-xs" type="button" onclick="copyTokenCmd()" title="Скопировать SSH-команду получения токена на hermes-01">📋 Команда токена</button>
+    </div>
+    <div class="row" style="width:100%;gap:10px;flex-wrap:wrap">
+      <span class="field-lbl">Качество:</span>
+      <select id="renderModeSel" class="input-sm" onchange="storyboard.mode=this.value; autoSaveDraft()">
+        <option value="draft" selected>Черновик (720p · 30fps)</option>
+        <option value="prod">Мастер (1080p · 30fps)</option>
+      </select>
+      <span class="field-lbl">Тайминги Whisper:</span>
+      <select id="alignModeSel" class="input-sm" onchange="if(this.value){storyboard.alignment_mode=this.value;}else{delete storyboard.alignment_mode;} autoSaveDraft()">
+        <option value="auto_whisper" selected>auto_whisper (сервер подгонит под голос)</option>
+        <option value="manual">manual (жёстко по моим таймингам)</option>
+        <option value="">не указывать (сервер считает как manual)</option>
+      </select>
+      <span class="field-lbl">Фоновая музыка:</span>
+      <select id="musicModeSel" class="input-sm" onchange="storyboard.music_mode=this.value; autoSaveDraft()">
+        <option value="dark_ambient" selected>dark_ambient</option>
+        <option value="none">none (без музыки)</option>
+      </select>
+      <label class="field-lbl" style="display:flex;align-items:center;gap:4px">
+        <input type="checkbox" id="compressPhotosInput" checked> Сжимать фото при загрузке (JPG 90%)
+      </label>
+      <span class="field-lbl" id="authModeHint" style="color:#79c0ff"></span>
+    </div>
+  </div>
+</div>
+
+<input id="photoPickerInput" type="file" accept="image/*" style="display:none">
+<input id="videoPickerInput" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" style="display:none">
+
+<div class="upper">
+  <div class="monitor-col" id="monitorCol">
+    <div class="monitor" id="monitor">
+      <div class="monitor-stage" id="monitorStage">
+        <img id="monitorImg" style="display:none" alt="">
+        <video id="monitorVideo" style="display:none" playsinline muted preload="auto"></video>
+        <span id="monitorPlaceholder" class="empty-banner">
+          <b>Окно одного выпуска</b>
+          <small>Нажми <b>«📂 Открыть выпуск»</b> или просто перетащи сюда файл ролика (.json / .zip), озвучку (.mp3) и картинки.</small>
+        </span>
+      </div>
+      <div class="monitor-ghost" id="monitorGhost"></div>
+      <div class="monitor-gfx" id="monitorGfx"><span class="monitor-gfx-pill" id="monitorGfxText"></span></div>
+      <div class="monitor-hud" id="monitorHud">00:00.0 · S01</div>
+      <div class="monitor-tr-badge" id="monitorTrBadge">fade</div>
+      <div class="monitor-crop-hint">КРОП: тяни мышкой · колёсико — зум</div>
+    </div>
+    <div class="row" style="width:100%;justify-content:space-between">
+      <div class="row">
+        <button class="btn btn-green btn-xs" id="playBtn" onclick="togglePlay()">▶ Старт</button>
+        <button class="btn btn-xs" onclick="selectSlide(0, {seekAudio:true, scrollTimeline:true})">⏮</button>
+        <button class="btn btn-xs" onclick="stepSlide(-1)">◀</button>
+        <button class="btn btn-xs" onclick="stepSlide(1)">▶</button>
+        <button class="btn btn-xs" onclick="selectSlide(storyboard.scenes.length-1, {seekAudio:true, scrollTimeline:true})">⏭</button>
+        <button class="btn btn-xs btn-purple" onclick="testTransitionPreview()" title="Проиграть переход на текущий слайд вживую">🎬 Тест перехода</button>
+      </div>
+      <div class="row">
+        <button class="btn btn-xs btn-amber" id="cropToggleBtn" onclick="toggleCropMode()">✂ Кроп</button>
+        <button class="btn btn-xs" onclick="resetSelectedCrop()">↺</button>
+      </div>
+      <span id="clockLabel" style="font-family:monospace;color:#79c0ff;font-size:12px">00:00.0 / 00:00.0</span>
+    </div>
+    <audio id="audioEl" preload="auto" style="display:none"></audio>
+  </div>
+
+  <div class="splitter-v" id="monitorSplitter" title="Тяни влево/вправо"></div>
+
+  <div class="inspector">
+    <div class="insp-box">
+      <div class="insp-title">
+        <span id="inspSlideTitle">S01</span>
+        <div class="row">
+          <select id="jumpSelect" class="input-sm" style="padding:2px 5px;font-size:11px" onchange="selectSlide(Number(this.value), {seekAudio:true, scrollTimeline:true})"></select>
+          <button class="btn btn-xs" onclick="moveSelected(-1)">←</button>
+          <button class="btn btn-xs" onclick="moveSelected(1)">→</button>
+          <button class="btn btn-xs btn-danger" onclick="deleteSelected()">🗑</button>
+        </div>
+      </div>
+      <div class="row">
+        <input id="inspFile" class="input-sm" style="flex:1;color:#f0b67f;font-family:monospace" placeholder="Имя файла">
+        <select id="inspRole" class="input-sm" onchange="saveHistory(); updateSelectedField('role', this.value)">
+          <option value="atmosphere">Атмосфера</option>
+          <option value="evidence">Улика (архив)</option>
+        </select>
+      </div>
+      <div class="row">
+        <button class="btn btn-xs btn-blue" style="flex:1" onclick="pickPhotoForSlide(selectedIdx)">🖼 ФОТО</button>
+        <button class="btn btn-xs btn-purple" style="flex:1" onclick="pickVideoForSlide(selectedIdx)">🎬 ВИДЕО</button>
+      </div>
+      <div class="row" style="justify-content:space-between">
+        <span class="field-lbl">Длительность (сек):</span>
+        <div class="row" style="gap:3px">
+          <button class="btn btn-xs" onclick="adjustSelectedDur(-1)">−1</button>
+          <button class="btn btn-xs" onclick="adjustSelectedDur(-0.5)">−0.5</button>
+          <input id="inspDur" type="number" step="0.5" min="0.5" class="input-sm" style="width:54px;text-align:center" onchange="setSelectedDur(this.value)">
+          <button class="btn btn-xs" onclick="adjustSelectedDur(0.5)">+0.5</button>
+          <button class="btn btn-xs" onclick="adjustSelectedDur(1)">+1</button>
+        </div>
+      </div>
+      <textarea id="inspReplica" class="inp-area" rows="3" placeholder="Реплика диктора..." onfocus="saveHistoryOnce()" oninput="updateSelectedField('replica', this.value)"></textarea>
+    </div>
+
+    <div class="insp-box">
+      <div class="insp-title">
+        <span>Промпт для Nano Banana / Flow / Veo</span>
+        <button class="btn btn-green btn-xs" onclick="copySelectedPrompt()">📋 Копировать</button>
+      </div>
+      <textarea id="inspPrompt" class="inp-area prompt-area" placeholder="Здесь появится промпт, когда откроешь файл выпуска (.json). Нажми «Копировать» и вставь в Nano Banana / Flow." onfocus="saveHistoryOnce()" oninput="updateSelectedField('prompt', this.value)"></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- AUTO-APPEARING VISUAL VIDEO TRIMMER -->
+<div class="trim-banner" id="trimBanner">
+  <div class="trim-banner-head">
+    <span style="color:#d2a8ff;font-weight:800">🎬 ОБРЕЗКА ВИДЕО <span id="trimSlideId" style="color:#fff"></span>: <span id="trimRangeText" style="color:#ffc36d;font-family:monospace">0.0с — 0.0с</span> (длина: <b id="trimDurText" style="color:#7ee787">0.0с</b>)</span>
+    <div class="row">
+      <button class="btn btn-xs btn-blue" onclick="fitVideoSpeedToSlide()">⚡ Под скорость слайда</button>
+      <button class="btn btn-xs btn-amber" onclick="splitSlideAt(selectedIdx)">✂ Разрезать</button>
+      <button class="btn btn-xs btn-green" onclick="saveCurrentVideoTrim()">💾 Сохранить отрезок</button>
+      <button class="btn btn-xs" onclick="resetCurrentVideoTrim()">↺ Весь ролик</button>
+      <label style="font-size:11.5px;display:flex;align-items:center;gap:4px;cursor:pointer;margin-left:6px">
+        <input type="checkbox" id="trimMuteChk" onchange="saveHistory(); updateVideoProp('video_muted', this.checked)"> Без звука
+      </label>
+    </div>
+  </div>
+  <div class="trim-track" id="trimTrack">
+    <div class="trim-sel" id="trimSel"></div>
+    <div class="trim-handle" id="trimHandleL"></div>
+    <div class="trim-handle" id="trimHandleR"></div>
+  </div>
+</div>
+
+<div class="tl-toolbar">
+  <div class="row">
+    <span id="statInfo" style="color:#7ee787;font-weight:600">Кадры: 0/0</span>
+    <button class="btn btn-xs" onclick="selectSlide(0, {seekAudio:true, scrollTimeline:true})">⏮ S01</button>
+    <button class="btn btn-xs btn-blue" onclick="splitAtPlayhead()">✂ Разделить</button>
+    <button class="btn btn-xs" onclick="insertSlideAfterSelected()">➕ Слайд</button>
+    <button class="btn btn-xs btn-amber" onclick="applyAutoRhythmTransitions()" title="Хук = cut, смена актов = smoothleft, остальное = fade">⚡ Авто-ритм переходов</button>
+    <button class="btn btn-xs btn-danger" onclick="clearAllGraphics()" title="Очистить graphics: null на ВСЕХ слайдах">🚫 Убрать ВСЕ плашки</button>
+    <button class="btn btn-xs" onclick="autoFitToAudio()">📐 Подогнать под длину звука</button>
+  </div>
+  <div class="row">
+    <span class="field-lbl" title="Тяни правый край слайда: двигает только стык двух соседей (Shift = сдвинуть весь хвост)">Стык: CapCut (Shift=хвост) · Масштаб:</span>
+    <button class="btn btn-xs" onclick="changeZoom(-6)">−</button>
+    <input id="zoomSlider" type="range" min="12" max="100" value="32" oninput="setZoom(this.value)" style="width:100px">
+    <button class="btn btn-xs" onclick="changeZoom(6)">+</button>
+    <span id="zoomLabel" style="font-family:monospace;font-size:11px;width:48px">32 px/с</span>
+  </div>
+</div>
+
+<div class="tl-scroll" id="tlScroll">
+  <div class="tl-canvas-wrap" id="tlWrap">
+    <div class="playhead" id="playhead" style="transform:translateX(0px)"></div>
+    <canvas id="rulerCanvas"></canvas>
+
+    <div class="track-label">🎙 Звуковая волна <span id="audioFileNameLabel" style="color:#79c0ff;text-transform:none;margin-left:6px"></span></div>
+    <div class="wave-track" id="waveTrack">
+      <canvas id="waveCanvas"></canvas>
+      <div class="wave-empty" id="waveEmpty">Перетащи .mp3/.wav сюда или нажми «🎙 Озвучка» сверху</div>
+    </div>
+
+    <div class="track-label">🖼 Видеоряд (иконки на стыках = переходы как в CapCut · тяни правый край для подгонки стыка)</div>
+    <div class="slides-track" id="slidesTrack"></div>
+
+    <div class="track-label">🎵 Локальный фон для превью (на сервере музыка берётся из поля «Музыка сервера» выше)</div>
+    <div class="music-track">
+      <button class="btn btn-xs btn-blue" onclick="document.getElementById('musicInput').click()">+ Добавить музыку</button>
+      <input id="musicInput" type="file" accept="audio/*" style="display:none" onchange="handleMusicFile(this.files[0])">
+      <span id="musicFileName" style="color:#79c0ff;font-size:11.5px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Не загружена</span>
+      <input id="musicVolSlider" type="range" min="0" max="100" value="25" style="width:90px" oninput="updateMusicVolume(this.value)">
+      <span id="musicVolLabel" style="font-family:monospace;font-size:11px;width:36px">25%</span>
+      <button class="btn btn-xs" id="musicMuteBtn" onclick="toggleMusicMute()">🔊</button>
+      <button class="btn btn-xs btn-danger" id="delMusicBtn" onclick="removeMusic()" disabled>×</button>
+      <audio id="musicAudioEl" preload="auto" loop style="display:none"></audio>
+    </div>
+  </div>
+</div>
+
+<!-- Compact Bottom Slide Dock (Strictly aligned with CONTRACT v4.0) -->
+<div class="slide-dock">
+  <div class="dock-tabs">
+    <button class="dock-tab active" data-tab="frame" onclick="switchDockTab('frame')">🖼 Камера / Цвет / Кроп</button>
+    <button class="dock-tab" data-tab="trans" onclick="switchDockTab('trans')">🎬 Переход / SFX</button>
+    <button class="dock-tab" data-tab="gfx" onclick="switchDockTab('gfx')">🏷 Плашка (v4)</button>
+    <button class="dock-tab" data-tab="speed" onclick="switchDockTab('speed')">⚡ Скорость видео</button>
+    <span class="dock-slide-badge" id="dockSlideBadge">Выбран: S01</span>
+  </div>
+  <div class="dock-panel active" id="dock-frame">
+    <div class="row" style="gap:10px">
+      <button class="btn btn-xs btn-amber" onclick="toggleCropMode()">✂ Кроп на мониторе</button>
+      <span class="field-lbl">Движение (motion):</span>
+      <select id="inspMotion" class="input-sm" onchange="saveHistory(); updateSelectedField('motion', this.value)">
+        <option value="zoom_in">zoom_in (наезд)</option>
+        <option value="zoom_out">zoom_out (отъезд)</option>
+        <option value="pan_lr">pan_lr (слева направо)</option>
+        <option value="pan_rl">pan_rl (справа налево)</option>
+        <option value="pan_tb">pan_tb (сверху вниз)</option>
+        <option value="pan_bt">pan_bt (снизу вверх)</option>
+        <option value="pan_lr_wide">pan_lr_wide (широкая панорама)</option>
+        <option value="hold">hold (статика)</option>
+      </select>
+      <span class="field-lbl">Цвет (grade):</span>
+      <select id="inspGrade" class="input-sm" onchange="saveHistory(); updateSelectedField('grade', this.value)">
+        <option value="none">none (оригинал + виньетка)</option>
+        <option value="moody_desat">moody_desat (приглушённый)</option>
+        <option value="warm_sepia">warm_sepia (тёплая сепия)</option>
+        <option value="archival_bw">archival_bw (архив ч/б)</option>
+      </select>
+      <button class="btn btn-xs" onclick="resetSelectedCrop()">↺ Сбросить кроп</button>
+      <span class="field-lbl" id="dockCropCoords" style="font-family:monospace;color:#79c0ff">crop: auto</span>
+    </div>
+  </div>
+  <div class="dock-panel" id="dock-trans">
+    <div class="row" style="gap:10px">
+      <span class="field-lbl">Переход на этот слайд (CONTRACT v4.0):</span>
+      <select id="inspTransition" class="input-sm" onchange="saveHistory(); setSceneTransition(selectedIdx, this.value)">
+        <option value="cut">✂ cut (жёсткая склейка)</option>
+        <option value="fade">◐ fade (растворение 0.4с)</option>
+        <option value="smoothleft">⇄ smoothleft (сдвиг влево 0.4с)</option>
+        <option value="smoothright">smoothright</option>
+        <option value="wiperight">wiperight</option>
+        <option value="zoomin">zoomin</option>
+        <option value="dissolve">dissolve</option>
+      </select>
+      <button class="btn btn-xs btn-purple" onclick="testTransitionPreview()">▶ Посмотреть переход</button>
+      <span class="field-lbl" style="margin-left:8px">Звуковой эффект (SFX):</span>
+      <select id="inspSfx" class="input-sm" onchange="saveHistory(); updateSelectedField('sfx', this.value)">
+        <option value="none">none</option>
+        <option value="whoosh">whoosh (свист)</option>
+        <option value="impact">impact (удар)</option>
+        <option value="whoosh_and_impact">whoosh_and_impact</option>
+      </select>
+    </div>
+  </div>
+  <div class="dock-panel" id="dock-gfx">
+    <div class="row" style="gap:8px">
+      <span class="field-lbl">Тип (только белый список v4):</span>
+      <select id="gfxType" class="input-sm" onchange="saveHistory(); updateGraphicsFromUI()">
+        <option value="">— Нет плашки (null) —</option>
+        <option value="date_badge">date_badge (дата / место)</option>
+        <option value="metric_counter">metric_counter (цифра / факт)</option>
+        <option value="chapter_tag">chapter_tag (глава)</option>
+        <option value="subtle_caption">subtle_caption (подпись)</option>
+      </select>
+      <input id="gfxText" class="input-sm" style="width:220px" placeholder="Текст плашки..." onfocus="saveHistoryOnce()" oninput="updateGraphicsFromUI()">
+      <select id="gfxPos" class="input-sm" onchange="saveHistory(); updateGraphicsFromUI()">
+        <option value="lower_third_clean">Снизу (lower_third_clean)</option>
+        <option value="top_left_minimal">Сверху слева (top_left_minimal)</option>
+      </select>
+      <button class="btn btn-xs btn-danger" onclick="clearCurrentGraphics()">🗑 Убрать с этого слайда</button>
+    </div>
+  </div>
+  <div class="dock-panel" id="dock-speed">
+    <div class="row" style="gap:10px">
+      <span class="field-lbl">Скорость видео (превью):</span>
+      <select id="dockVidSpeed" class="input-sm" onchange="saveHistory(); updateVideoProp('video_speed', Number(this.value))">
+        <option value="0.5">0.5×</option>
+        <option value="0.75">0.75×</option>
+        <option value="1" selected>1×</option>
+        <option value="1.25">1.25×</option>
+        <option value="1.5">1.5×</option>
+        <option value="2">2×</option>
+      </select>
+      <button class="btn btn-xs btn-green" onclick="fitVideoSpeedToSlide()">⚡ Подогнать под слайд</button>
+    </div>
+  </div>
+</div>
+
+<!-- FULL SCRIPT MODAL (Live editable, synced with timeline + TTS export) -->
+<div id="scriptModal" class="modal-bg">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div style="font-weight:800;color:#ffc36d;font-size:14px">📝 Сценарий и текст для озвучки (правка сразу меняет слайд · нажми «Копировать текст для озвучки» справа)</div>
+      <div class="row">
+        <select id="ttsPauseSelect" class="input-sm">
+          <option value="0.6">Паузы: {{pause=0.6}}</option>
+          <option value="1.0" selected>Паузы: {{pause=1.0}}</option>
+          <option value="1.5">Паузы: {{pause=1.5}}</option>
+          <option value="">Без пауз</option>
+        </select>
+        <button class="btn btn-xs btn-green" onclick="copyCleanTtsFromScript()">📋 Копировать текст для озвучки</button>
+        <button class="btn btn-xs btn-danger" onclick="closeScriptModal()">✕ Закрыть</button>
+      </div>
+    </div>
+    <div class="script-list" id="scriptList"></div>
+  </div>
+</div>
+
+<!-- Context menu for slides -->
+<div class="popup-menu" id="slideCtxMenu">
+  <button class="ctx-item" id="ctxPhoto">🖼 Добавить / заменить ФОТО</button>
+  <button class="ctx-item" id="ctxVideo">🎬 Добавить / заменить ВИДЕО</button>
+  <button class="ctx-item" id="ctxCopyPrompt">📋 Копировать промпт</button>
+  <div class="ctx-sep"></div>
+  <button class="ctx-item" id="ctxSplit">✂ Разделить слайд</button>
+  <button class="ctx-item" id="ctxInsertAfter">➕ Вставить слайд справа</button>
+  <button class="ctx-item" id="ctxMoveLeft">← Сдвинуть влево</button>
+  <button class="ctx-item" id="ctxMoveRight">→ Сдвинуть вправо</button>
+  <div class="ctx-sep"></div>
+  <button class="ctx-item danger" id="ctxDelete">🗑 Удалить слайд</button>
+</div>
+
+<!-- CapCut-style Seam Transition Picker Popup -->
+<div class="popup-menu" id="trPickerMenu" style="min-width:190px">
+  <div style="font-size:10.5px;color:var(--muted);padding:4px 8px;font-weight:700;text-transform:uppercase">Переход на стыке (v4.0)</div>
+  <button class="ctx-item" data-tr="cut"><span>✂ Жёсткая склейка</span><span style="color:var(--muted);font-size:11px">cut</span></button>
+  <button class="ctx-item" data-tr="fade"><span>◐ Растворение (0.4с)</span><span style="color:#79c0ff;font-size:11px">fade</span></button>
+  <button class="ctx-item" data-tr="smoothleft"><span>⇄ Сдвиг влево (0.4с)</span><span style="color:#ffc36d;font-size:11px">smoothleft</span></button>
+  <button class="ctx-item" data-tr="smoothright">smoothright</button>
+  <button class="ctx-item" data-tr="wiperight">wiperight</button>
+  <button class="ctx-item" data-tr="zoomin">zoomin</button>
+  <button class="ctx-item" data-tr="dissolve">dissolve</button>
+  <div class="ctx-sep"></div>
+  <button class="ctx-item" id="trPreviewNowBtn" style="color:#d2a8ff">▶ Посмотреть на мониторе</button>
+  <button class="ctx-item" id="trInsertAtSeamBtn">➕ Вставить слайд в этот стык</button>
+</div>
+
+<!-- Full-screen Drop Overlay -->
+<div class="drop-zone-overlay" id="dropOverlay">
+  <div>📥 Отпусти файлы сюда</div>
+  <span>Понимаю: выпуск (.json / .txt / .zip), озвучку (.mp3 / .wav), фото и видео</span>
+</div>
+
+<!-- Paste Code Modal -->
+<div id="pasteJsonModal" class="modal-bg">
+  <div class="modal-card" style="max-width:740px">
+    <div class="modal-head">
+      <div style="font-weight:800;color:#79c0ff;font-size:14px">📋 Вставить код выпуска (JSON)</div>
+      <div class="row">
+        <button class="btn btn-xs btn-green" onclick="applyPastedJson()">✅ Загрузить</button>
+        <button class="btn btn-xs btn-danger" onclick="closePasteJsonModal()">✕ Закрыть</button>
+      </div>
+    </div>
+    <div style="padding:12px 16px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:12px;color:var(--muted)">Если файл скачался как <code>gemini-code-….txt</code> или не находится в папке «Загрузки» — скопируй содержимое JSON (начинается со скобки <code>{</code>) и вставь сюда.</div>
+      <textarea id="pasteJsonArea" class="inp-area prompt-area" style="min-height:280px" placeholder='{ "schema_version": "4.0", "scenes": [ ... ] }'></textarea>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const VALID_TRANSITIONS = ['cut', 'fade', 'smoothleft', 'smoothright', 'wiperight', 'zoomin', 'dissolve'];
+const VALID_MOTIONS = ['zoom_in', 'zoom_out', 'pan_lr', 'pan_rl', 'pan_tb', 'pan_bt', 'pan_lr_wide', 'hold'];
+const VALID_GRADES = ['none', 'moody_desat', 'warm_sepia', 'archival_bw'];
+const VALID_SFX = ['none', 'whoosh', 'impact', 'whoosh_and_impact'];
+const VALID_GFX_TYPES = ['date_badge', 'chapter_tag', 'metric_counter', 'subtle_caption'];
+
+let storyboard = {
+  schema_version: '4.0',
+  project_id: 'new_video_01',
+  mode: 'draft',
+  alignment_mode: 'auto_whisper',
+  audio_file: '',
+  music_mode: 'dark_ambient',
+  scenes: [
+    { id: 'S01', act: 'hook', word_anchor: '', replica: '', file: 'S01.png', role: 'atmosphere', crop: 'auto', grade: 'none', motion: 'zoom_in', transition: 'cut', graphics: null, sfx: 'none', fallback: null, duration: 4.0, prompt: '' }
+  ]
+};
+
+const attachedImages = new Map(); // filename -> { file, url }
+const attachedVideos = new Map(); // filename -> { file, url, duration }
+let attachedAudio = null, waveformPeaks = null, attachedMusic = null, musicMuted = false;
+let attachedProjectMusic = null;
+
+let pxPerSec = 32, selectedIdx = 0, currentTime = 0, isPlaying = false, rafId = null;
+let pendingPickerIdx = -1, ctxTargetIdx = -1, trTargetIdx = -1;
+let currentMonitorSlideId = null, currentMonitorSrc = '', lastRenderedUrl = '', lastRenderedIsVideo = false;
+let cropModeActive = false, isDraggingCrop = false, cropDragStart = { x:0, y:0, cx:0, cy:0 };
+let trimDragSide = null;
+const undoStack = [], redoStack = [];
+let pendingTextHistory = false;
+
+const audioEl = document.getElementById('audioEl');
+const musicEl = document.getElementById('musicAudioEl');
+const monitorStage = document.getElementById('monitorStage');
+const monitorGhost = document.getElementById('monitorGhost');
+const monitorImg = document.getElementById('monitorImg');
+const monitorVideo = document.getElementById('monitorVideo');
+const monitorPh = document.getElementById('monitorPlaceholder');
+const tlScroll = document.getElementById('tlScroll');
+const playheadEl = document.getElementById('playhead');
+const clockEl = document.getElementById('clockLabel');
+const photoInput = document.getElementById('photoPickerInput');
+const videoInput = document.getElementById('videoPickerInput');
+
+function isVideoFile(name) { return /\.(mp4|webm|mov|m4v)$/i.test(name || ''); }
+function isSceneVideo(sc) { return sc && (sc.media_type === 'video' || isVideoFile(sc.file) || attachedVideos.has(sc.file)); }
+function showToast(msg, warn=false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.background = warn ? '#d29922' : '#238636';
+  t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2400);
+}
+function fmtTime(s) { s = Math.max(0, s||0); return `${String(Math.floor(s/60)).padStart(2,'0')}:${(s%60).toFixed(1).padStart(4,'0')}`; }
+
+function sanitizeTransition(tr) {
+  if (!tr || tr === 'none') return 'cut';
+  return VALID_TRANSITIONS.includes(tr) ? tr : 'fade';
+}
+function sanitizeMotion(m) {
+  if (m === 'static') return 'hold';
+  return VALID_MOTIONS.includes(m) ? m : 'zoom_in';
+}
+function extractWordAnchor(replica) {
+  const words = (replica || '').replace(/[«»".,!?:;—–]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  return words.slice(0, 4).join(' ') || 'кадр';
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[ch]);
+}
+
+// Server URL & Bearer token prefs
+const EDITOR_SUBMIT_PATH = '/api/submit_pack';
+const IS_EDITOR_STUDIO = ['https:', 'http:'].includes(location.protocol) &&
+  ['/studio', '/studio.html'].includes(location.pathname);
+const STUDIO_TOKEN_CMD = 'python3 /root/Claude/youtube/tools/redaktor-kadrov/server.py studio-token';
+
+function normalizeStudioToken(raw) {
+  return String(raw || '').trim().replace(/^Bearer\s+/i, '').trim();
+}
+function isHostedOnEditor() {
+  return location.protocol === 'https:' || location.protocol === 'http:';
+}
+function isSameOriginEndpoint(rawUrl) {
+  if (!rawUrl) return false;
+  try {
+    const u = new URL(rawUrl, location.href);
+    return isHostedOnEditor() && u.origin === location.origin;
+  } catch (e) {
+    return false;
+  }
+}
+function updateAuthModeHint() {
+  const hint = document.getElementById('authModeHint');
+  const url = (document.getElementById('serverUrlInput')?.value || '').trim();
+  const tok = normalizeStudioToken(document.getElementById('studioTokenInput')?.value || '');
+  if (!hint) return;
+  if (IS_EDITOR_STUDIO || (isSameOriginEndpoint(url) && !tok)) {
+    hint.textContent = 'Используется вход в редактор';
+    hint.style.color = '#7ee787';
+  } else if (tok) {
+    hint.textContent = 'Режим: Authorization: Bearer <токен>';
+    hint.style.color = '#79c0ff';
+  } else {
+    hint.textContent = 'Для локального файла нужен URL + токен на 24 ч';
+    hint.style.color = '#ffc36d';
+  }
+}
+function saveServerPrefs() {
+  try {
+    const url = document.getElementById('serverUrlInput').value.trim();
+    const remember = document.getElementById('rememberTokenChk').checked;
+    const tok = normalizeStudioToken(document.getElementById('studioTokenInput').value);
+    localStorage.setItem('yt_factory_server_url', url);
+    localStorage.setItem('yt_factory_remember_token', remember ? '1' : '0');
+    if (remember && tok) localStorage.setItem('yt_factory_studio_token', tok);
+    else localStorage.removeItem('yt_factory_studio_token');
+  } catch (e) {}
+  updateAuthModeHint();
+}
+function toggleTokenVisibility() {
+  const inp = document.getElementById('studioTokenInput');
+  const btn = document.getElementById('toggleTokenBtn');
+  if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🙈'; }
+  else { inp.type = 'password'; btn.textContent = '👁'; }
+}
+function clearStudioToken() {
+  document.getElementById('studioTokenInput').value = '';
+  try { localStorage.removeItem('yt_factory_studio_token'); } catch (e) {}
+  updateAuthModeHint();
+  showToast('Токен очищен');
+}
+function copyTokenCmd() {
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(STUDIO_TOKEN_CMD).then(() => showToast('Команда для получения токена скопирована'));
+  } else {
+    prompt('Скопируй команду и выполни на hermes-01:', STUDIO_TOKEN_CMD);
+  }
+}
+(function loadServerPrefs(){
+  if (IS_EDITOR_STUDIO) {
+    document.getElementById('externalServerAuth').style.display = 'none';
+    document.getElementById('serverUrlInput').value = EDITOR_SUBMIT_PATH;
+    updateAuthModeHint();
+    return;
+  }
+  try {
+    const savedUrl = localStorage.getItem('yt_factory_server_url');
+    const urlInp = document.getElementById('serverUrlInput');
+    if (savedUrl) urlInp.value = savedUrl;
+    else if (isHostedOnEditor()) urlInp.value = '/api/submit_pack';
+
+    const rem = localStorage.getItem('yt_factory_remember_token');
+    const remChk = document.getElementById('rememberTokenChk');
+    if (rem === '0') remChk.checked = false;
+    if (remChk.checked) {
+      const savedTok = localStorage.getItem('yt_factory_studio_token');
+      if (savedTok) document.getElementById('studioTokenInput').value = savedTok;
+    }
+  } catch (e) {}
+  updateAuthModeHint();
+})();
+
+// History
+function snapshot() { return JSON.stringify({ scenes: storyboard.scenes, selectedIdx }); }
+function updateUndoButtons() {
+  document.getElementById('undoBtn').disabled = !undoStack.length;
+  document.getElementById('redoBtn').disabled = !redoStack.length;
+}
+function saveHistory() { undoStack.push(snapshot()); if (undoStack.length > 50) undoStack.shift(); redoStack.length = 0; updateUndoButtons(); }
+function saveHistoryOnce() { if (!pendingTextHistory) { saveHistory(); pendingTextHistory = true; setTimeout(() => pendingTextHistory = false, 800); } }
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(snapshot());
+  const p = JSON.parse(undoStack.pop());
+  storyboard.scenes = p.scenes; selectedIdx = Math.max(0, Math.min(p.selectedIdx||0, storyboard.scenes.length-1));
+  updateUndoButtons(); renderAll(true);
+}
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(snapshot());
+  const n = JSON.parse(redoStack.pop());
+  storyboard.scenes = n.scenes; selectedIdx = Math.max(0, Math.min(n.selectedIdx||0, storyboard.scenes.length-1));
+  updateUndoButtons(); renderAll(true);
+}
+
+const compressPhotosInput = document.getElementById('compressPhotosInput');
+const COMPRESS_PHOTOS_PREF = 'yt_studio_compress_photos';
+try { compressPhotosInput.checked = localStorage.getItem(COMPRESS_PHOTOS_PREF) !== 'off'; } catch {}
+compressPhotosInput.addEventListener('change', () => {
+  try { localStorage.setItem(COMPRESS_PHOTOS_PREF, compressPhotosInput.checked ? 'on' : 'off'); } catch {}
+});
+
+function hasPhotoTransparency(bitmap) {
+  // Check the original pixels so shrinking cannot hide a small transparent area.
+  const tileSize = 512;
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = tileSize;
+  const ctx = tile.getContext('2d', {willReadFrequently: true});
+  for (let y = 0; y < bitmap.height; y += tileSize) {
+    for (let x = 0; x < bitmap.width; x += tileSize) {
+      const width = Math.min(tileSize, bitmap.width - x);
+      const height = Math.min(tileSize, bitmap.height - y);
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(bitmap, x, y, width, height, 0, 0, width, height);
+      const pixels = ctx.getImageData(0, 0, width, height).data;
+      for (let i = 3; i < pixels.length; i += 4) {
+        if (pixels[i] < 250) return true;
+      }
+    }
+  }
+  return false;
+}
+
+async function compressStudioPhoto(file) {
+  if (!compressPhotosInput.checked || isVideoFile(file.name) || file.type.startsWith('video/')) return file;
+  const jpeg = file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name);
+  if (jpeg && file.size < 350 * 1024) return file;
+  const pngOrWebp = /^image\/(png|webp)$/i.test(file.type) || /\.(png|webp)$/i.test(file.name);
+  if (!jpeg && !pngOrWebp && !/\.(avif|bmp)$/i.test(file.name)) return file;
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+    if (pngOrWebp && hasPhotoTransparency(bitmap)) return file;
+    const scale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext('2d', {alpha: false});
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const jpegBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.90));
+    if (!jpegBlob || jpegBlob.type !== 'image/jpeg' || jpegBlob.size >= file.size) return file;
+    const baseName = file.name.replace(/\.[^.]+$/, '');
+    return new File([jpegBlob], `${baseName}.jpg`, {type: 'image/jpeg', lastModified: file.lastModified});
+  } catch {
+    return file;
+  } finally {
+    bitmap?.close();
+  }
+}
+
+function attachStudioPhoto(scenes, source, photo) {
+  let name = photo.name;
+  if ((attachedImages.has(name) && attachedImages.get(name).file !== photo) || attachedVideos.has(name)) {
+    const extension = name.match(/\.[^.]+$/)?.[0] || '';
+    const base = extension ? name.slice(0, -extension.length) : name;
+    let suffix = 2;
+    while (attachedImages.has(name) || attachedVideos.has(name)) name = `${base}-${suffix++}${extension}`;
+    photo = new File([photo], name, {type: photo.type, lastModified: photo.lastModified});
+  }
+  attachedImages.set(name, {file: photo, url: URL.createObjectURL(photo), sourceName: source.name});
+  attachedVideos.delete(name);
+  for (const scene of scenes) {
+    scene.file = name;
+    scene.media_type = 'image';
+  }
+  return photo;
+}
+
+function showPhotoSavings(label, before, after, warn = false) {
+  const mb = size => (size / (1024 * 1024)).toFixed(1);
+  const msg = after < before ? `${label} · ${mb(before)} → ${mb(after)} МБ` : label;
+  document.getElementById('srvStatusText').textContent = msg;
+  showToast(msg, warn);
+}
+
+// Separate Photo & Video pickers
+function pickPhotoForSlide(idx) {
+  if (idx < 0 || idx >= storyboard.scenes.length) return;
+  pendingPickerIdx = idx; photoInput.value = ''; photoInput.click();
+}
+function pickVideoForSlide(idx) {
+  if (idx < 0 || idx >= storyboard.scenes.length) return;
+  pendingPickerIdx = idx; videoInput.value = ''; videoInput.click();
+}
+
+photoInput.addEventListener('change', async (e) => {
+  const source = e.target.files[0];
+  const project = storyboard;
+  const scene = project.scenes[pendingPickerIdx];
+  if (!source || !scene) return;
+  const photo = await compressStudioPhoto(source);
+  if (storyboard !== project || !project.scenes.includes(scene)) return;
+  saveHistory();
+  const saved = attachStudioPhoto([scene], source, photo);
+  currentMonitorSlideId = null;
+  autoSaveDraft();
+  renderAll(true);
+  showPhotoSavings(`Фото в ${scene.id}: ${saved.name}`, source.size, saved.size);
+});
+
+videoInput.addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f || pendingPickerIdx < 0 || !storyboard.scenes[pendingPickerIdx]) return;
+  const sc = storyboard.scenes[pendingPickerIdx];
+  saveHistory();
+  const url = URL.createObjectURL(f);
+  sc.file = f.name;
+  sc.media_type = 'video';
+  if (sc.video_muted === undefined) sc.video_muted = true;
+  if (!sc.video_speed) sc.video_speed = 1;
+  if (sc.trim_start_sec == null) sc.trim_start_sec = 0;
+
+  const entry = { file: f, url, duration: 0 };
+  attachedVideos.set(sc.file, entry);
+  attachedImages.delete(sc.file);
+
+  const probe = document.createElement('video');
+  probe.preload = 'metadata'; probe.src = url;
+  probe.onloadedmetadata = () => {
+    if (isFinite(probe.duration) && probe.duration > 0.1) {
+      entry.duration = probe.duration;
+      sc._video_duration = Number(probe.duration.toFixed(2));
+      if (sc.trim_end_sec == null) sc.trim_end_sec = Number(probe.duration.toFixed(2));
+      renderInspector(); updateTrimBanner(sc);
+      showToast(`Видео в ${sc.id} (${probe.duration.toFixed(1)}с)`);
+    }
+  };
+  selectedIdx = pendingPickerIdx;
+  currentMonitorSlideId = null;
+  renderAll(true);
+});
+
+// Schedule (reads start_ms / end_ms if duration missing)
+function normalizeScenesDurations(scenes) {
+  scenes.forEach(sc => {
+    if (typeof sc.start_ms === 'number' && typeof sc.end_ms === 'number' && sc.end_ms > sc.start_ms) {
+      sc.duration = Math.max(0.5, Number(((sc.end_ms - sc.start_ms) / 1000).toFixed(2)));
+    } else if (!sc.duration || Number(sc.duration) < 0.5) {
+      const words = (sc.replica || '').trim().split(/\s+/).filter(Boolean).length;
+      sc.duration = Math.max(3.0, Number((words / 2.2).toFixed(1)));
+    }
+    sc.transition = sanitizeTransition(sc.transition);
+    sc.motion = sanitizeMotion(sc.motion);
+    if (!VALID_GRADES.includes(sc.grade)) sc.grade = 'none';
+    if (!VALID_SFX.includes(sc.sfx)) sc.sfx = 'none';
+  });
+}
+
+function computeSchedule() {
+  let t = 0;
+  return storyboard.scenes.map((sc, idx) => {
+    const dur = Math.max(0.5, Number(sc.duration) || 4);
+    const start = t, end = t + dur; t = end;
+    return { idx, start, end, dur };
+  });
+}
+function getTotalDuration() {
+  const s = storyboard.scenes.reduce((a, x) => a + Math.max(0.5, Number(x.duration)||4), 0);
+  return Math.max(s, attachedAudio?.duration || 0, 15);
+}
+function renumberIds() { storyboard.scenes.forEach((s, i) => s.id = 'S' + String(i+1).padStart(2,'0')); }
+
+function renderAll(forceMonitor=false) {
+  renderTimeline();
+  renderInspector();
+  refreshJumpDropdown();
+  renderMonitor(currentTime, forceMonitor, false);
+}
+
+function refreshJumpDropdown() {
+  const sel = document.getElementById('jumpSelect'); sel.innerHTML = '';
+  storyboard.scenes.forEach((s, i) => {
+    const o = document.createElement('option'); o.value = i;
+    o.textContent = `${s.id} ${isSceneVideo(s)?'🎬':'🖼'} ${(s.file||'').slice(0,16)}`;
+    if (i === selectedIdx) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+
+function selectSlide(idx, { seekAudio=true, scrollTimeline=true, triggerTransition=false }={}) {
+  if (idx < 0 || idx >= storyboard.scenes.length) return;
+  const changed = idx !== selectedIdx;
+  selectedIdx = idx;
+  const item = computeSchedule()[idx];
+  if (seekAudio && item) {
+    currentTime = item.start;
+    if (attachedAudio && isFinite(audioEl.duration)) audioEl.currentTime = Math.min(currentTime, audioEl.duration);
+    updatePlayheadUI(currentTime);
+  }
+  document.querySelectorAll('.slide-block').forEach((el, i) => el.classList.toggle('selected', i === selectedIdx));
+  renderInspector();
+  refreshJumpDropdown();
+  renderMonitor(item ? item.start : currentTime, true, triggerTransition && changed);
+  if (scrollTimeline && item) tlScroll.scrollTo({ left: Math.max(0, item.start * pxPerSec - 140), behavior: 'smooth' });
+}
+function stepSlide(d) {
+  const next = Math.max(0, Math.min(storyboard.scenes.length-1, selectedIdx+d));
+  selectSlide(next, { seekAudio:true, scrollTimeline:true, triggerTransition: d > 0 });
+}
+
+function updatePlayheadUI(sec) {
+  const tot = getTotalDuration();
+  currentTime = Math.max(0, Math.min(tot, sec));
+  playheadEl.style.transform = `translateX(${currentTime * pxPerSec}px)`;
+  clockEl.textContent = `${fmtTime(currentTime)} / ${fmtTime(attachedAudio?.duration || tot)}`;
+}
+
+function seekTo(sec) {
+  updatePlayheadUI(sec);
+  if (attachedAudio && isFinite(audioEl.duration)) audioEl.currentTime = Math.min(currentTime, audioEl.duration);
+  const act = computeSchedule().find(x => currentTime >= x.start && currentTime < x.end);
+  if (act && act.idx !== selectedIdx) {
+    selectedIdx = act.idx;
+    document.querySelectorAll('.slide-block').forEach((el, i) => el.classList.toggle('selected', i === selectedIdx));
+    renderInspector(); refreshJumpDropdown();
+  }
+  renderMonitor(currentTime, true, false);
+}
+
+// LIVE TRANSITION ENGINE (CapCut-like fade & smoothleft in browser monitor)
+function captureGhostFrame() {
+  monitorGhost.innerHTML = '';
+  if (lastRenderedIsVideo && monitorVideo.readyState >= 2) {
+    const cv = document.createElement('canvas');
+    cv.width = monitorVideo.videoWidth || 640; cv.height = monitorVideo.videoHeight || 360;
+    try { cv.getContext('2d').drawImage(monitorVideo, 0, 0, cv.width, cv.height); } catch(e){}
+    monitorGhost.appendChild(cv);
+    return true;
+  } else if (!lastRenderedIsVideo && lastRenderedUrl) {
+    const im = document.createElement('img');
+    im.src = lastRenderedUrl;
+    monitorGhost.appendChild(im);
+    return true;
+  }
+  return false;
+}
+
+function playMonitorTransition(trType) {
+  const tr = sanitizeTransition(trType);
+  const badge = document.getElementById('monitorTrBadge');
+  badge.textContent = tr;
+  badge.style.display = 'block';
+  clearTimeout(badge._t);
+  badge._t = setTimeout(() => badge.style.display = 'none', 700);
+
+  if (tr === 'cut') return;
+  if (!captureGhostFrame()) return;
+
+  monitorGhost.className = 'monitor-ghost';
+  monitorStage.className = 'monitor-stage';
+  monitorGhost.style.display = 'block';
+  void monitorGhost.offsetWidth;
+
+  if (tr !== 'smoothleft') {
+    monitorGhost.classList.add('anim-fade-out');
+  } else if (tr === 'smoothleft') {
+    monitorGhost.classList.add('anim-sl-out');
+    monitorStage.classList.add('anim-sl-in');
+  }
+
+  clearTimeout(monitorGhost._t);
+  monitorGhost._t = setTimeout(() => {
+    monitorGhost.style.display = 'none';
+    monitorGhost.className = 'monitor-ghost';
+    monitorStage.className = 'monitor-stage';
+  }, 420);
+}
+
+function testTransitionPreview() {
+  if (selectedIdx <= 0) { showToast('Для S01 нет предыдущего слайда', true); return; }
+  const prevSc = storyboard.scenes[selectedIdx - 1];
+  const curSc = storyboard.scenes[selectedIdx];
+  const prevVid = attachedVideos.get(prevSc.file), prevImg = attachedImages.get(prevSc.file);
+  if (prevImg) { lastRenderedUrl = prevImg.url; lastRenderedIsVideo = false; }
+  else if (prevVid) { lastRenderedUrl = prevVid.url; lastRenderedIsVideo = true; }
+  else {
+    // fallback visual ghost so user still sees transition motion
+    monitorGhost.innerHTML = `<div style="width:100%;height:100%;background:#1b2536;display:flex;align-items:center;justify-content:center;color:#79c0ff;font-size:20px;font-weight:800">${escapeHtml(prevSc.id)}</div>`;
+    lastRenderedUrl = ''; lastRenderedIsVideo = false;
+  }
+  renderMonitor(computeSchedule()[selectedIdx].start, true, false);
+  const tr = sanitizeTransition(curSc.transition);
+  if (tr === 'cut') { showToast(`На ${curSc.id} стоит жёсткая склейка (cut)`); return; }
+  if (lastRenderedUrl || lastRenderedIsVideo) playMonitorTransition(tr);
+  else {
+    monitorGhost.style.display = 'block';
+    monitorGhost.className = 'monitor-ghost ' + (tr === 'fade' ? 'anim-fade-out' : 'anim-sl-out');
+    if (tr === 'smoothleft') monitorStage.className = 'monitor-stage anim-sl-in';
+    setTimeout(() => { monitorGhost.style.display='none'; monitorGhost.className='monitor-ghost'; monitorStage.className='monitor-stage'; }, 420);
+  }
+}
+
+function renderMonitor(sec, force=false, triggerTransition=false) {
+  const sched = computeSchedule();
+  const act = sched.find(x => sec >= x.start && sec < x.end) || sched[selectedIdx] || sched[0];
+  if (!act) return;
+  const sc = storyboard.scenes[act.idx];
+  document.getElementById('monitorHud').textContent = `${fmtTime(sec)} · ${sc.id} (${sc.duration}с)`;
+
+  const vidE = attachedVideos.get(sc.file);
+  const imgE = attachedImages.get(sc.file);
+  const slideChanged = (currentMonitorSlideId !== sc.id);
+
+  if (slideChanged && triggerTransition && act.idx > 0) {
+    playMonitorTransition(sc.transition);
+  }
+
+  if (vidE) {
+    monitorImg.style.display = 'none';
+    monitorPh.style.display = 'none';
+    monitorVideo.style.display = 'block';
+    if (currentMonitorSrc !== vidE.url) {
+      currentMonitorSrc = vidE.url;
+      monitorVideo.src = vidE.url;
+    }
+    monitorVideo.muted = sc.video_muted !== false;
+    const ts = Number(sc.trim_start_sec) || 0;
+    const te = (sc.trim_end_sec != null && sc.trim_end_sec > ts + 0.1) ? Number(sc.trim_end_sec) : (vidE.duration || monitorVideo.duration || 999);
+    const localOffset = Math.max(0, sec - act.start);
+    const baseSpeed = Number(sc.video_speed) || 1;
+    monitorVideo.playbackRate = Math.max(0.25, Math.min(4, baseSpeed));
+
+    if (force || slideChanged) {
+      const targetT = Math.min(te, ts + localOffset * baseSpeed);
+      if (Math.abs(monitorVideo.currentTime - targetT) > 0.25 && !trimDragSide) {
+        try { monitorVideo.currentTime = targetT; } catch(e){}
+      }
+    }
+    if (isPlaying) {
+      if (monitorVideo.currentTime >= te - 0.05) monitorVideo.pause();
+      else if (monitorVideo.paused) monitorVideo.play().catch(()=>{});
+    } else if (!monitorVideo.paused) {
+      monitorVideo.pause();
+    }
+    lastRenderedUrl = vidE.url; lastRenderedIsVideo = true;
+  } else if (imgE) {
+    if (!monitorVideo.paused) monitorVideo.pause();
+    monitorVideo.style.display = 'none';
+    monitorPh.style.display = 'none';
+    monitorImg.style.display = 'block';
+    if (currentMonitorSrc !== imgE.url) {
+      currentMonitorSrc = imgE.url;
+      monitorImg.src = imgE.url;
+    }
+    lastRenderedUrl = imgE.url; lastRenderedIsVideo = false;
+  } else {
+    if (!monitorVideo.paused) monitorVideo.pause();
+    monitorVideo.style.display = 'none';
+    monitorImg.style.display = 'none';
+    monitorPh.style.display = 'flex';
+    const isEmptyTpl = storyboard.scenes.length === 1 && !(sc.replica || '').trim() && !(sc.prompt || '').trim();
+    monitorPh.innerHTML = isEmptyTpl
+      ? '<b>Окно одного выпуска</b><small>Нажми <b>«📂 Открыть выпуск»</b> сверху или перетащи сюда файл ролика (.json / .zip), озвучку (.mp3) и картинки.</small>'
+      : `<b>Нет файла: ${escapeHtml(sc.file)}</b><small>Нажми «🖼 ФОТО» или «🎬 ВИДЕО» справа (или перетащи файл прямо сюда).</small>`;
+    currentMonitorSrc = ''; lastRenderedUrl = ''; lastRenderedIsVideo = false;
+  }
+  currentMonitorSlideId = sc.id;
+
+  // Render CONTRACT v4.0 graphics preview if present
+  const gfxWrap = document.getElementById('monitorGfx');
+  const gfxTxt = document.getElementById('monitorGfxText');
+  if (sc.graphics && sc.graphics.type && (sc.graphics.text || '').trim()) {
+    gfxWrap.style.display = 'block';
+    gfxWrap.className = 'monitor-gfx' + (sc.graphics.position === 'top_left_minimal' ? ' top-left' : '');
+    gfxTxt.textContent = sc.graphics.text;
+  } else {
+    gfxWrap.style.display = 'none';
+  }
+  applyCropTransform(sc);
+}
+
+// Playback loop
+function togglePlay() {
+  if (isPlaying) {
+    isPlaying = false; audioEl.pause(); musicEl.pause(); monitorVideo.pause();
+    cancelAnimationFrame(rafId);
+    document.getElementById('playBtn').textContent = '▶ Старт';
+    return;
+  }
+  isPlaying = true;
+  document.getElementById('playBtn').textContent = '⏸ Пауза';
+  if (attachedAudio) {
+    audioEl.currentTime = Math.min(currentTime, audioEl.duration || currentTime);
+    audioEl.play().catch(()=>{});
+  }
+  if (attachedMusic) {
+    musicEl.currentTime = currentTime % (musicEl.duration || 9999);
+    musicEl.play().catch(()=>{});
+  }
+  let lt = performance.now();
+  const tick = (now) => {
+    if (!isPlaying) return;
+    const t = (attachedAudio && !audioEl.paused) ? audioEl.currentTime : currentTime + (now - lt)/1000;
+    lt = now;
+    updatePlayheadUI(t);
+    const act = computeSchedule().find(x => currentTime >= x.start && currentTime < x.end);
+    let switched = false;
+    if (act && act.idx !== selectedIdx) {
+      selectedIdx = act.idx; switched = true;
+      document.querySelectorAll('.slide-block').forEach((el, i) => el.classList.toggle('selected', i === selectedIdx));
+      renderInspector(); refreshJumpDropdown();
+    }
+    renderMonitor(currentTime, false, switched);
+    if (currentTime >= getTotalDuration()) { togglePlay(); return; }
+    rafId = requestAnimationFrame(tick);
+  };
+  rafId = requestAnimationFrame(tick);
+}
+
+// Crop / Zoom
+function toggleCropMode() {
+  cropModeActive = !cropModeActive;
+  const mon = document.getElementById('monitor'), btn = document.getElementById('cropToggleBtn');
+  mon.classList.toggle('crop-mode', cropModeActive);
+  btn.textContent = cropModeActive ? '✓ Готово' : '✂ Кроп';
+  btn.className = cropModeActive ? 'btn btn-xs btn-green' : 'btn btn-xs btn-amber';
+}
+function applyCropTransform(sc) {
+  const c = sc?._view_crop || { zoom: 1, x: 0, y: 0 };
+  const tf = `translate(${c.x}px, ${c.y}px) scale(${c.zoom})`;
+  monitorImg.style.transform = tf; monitorVideo.style.transform = tf;
+}
+function syncCropToScene(sc) {
+  const c = sc._view_crop || { zoom: 1, x: 0, y: 0 };
+  const w = Math.max(0.2, Math.min(1, 1/c.zoom)), h = w;
+  const cx = Math.max(0, Math.min(1-w, 0.5 - w/2 - c.x/400));
+  const cy = Math.max(0, Math.min(1-h, 0.5 - h/2 - c.y/225));
+  sc.crop = [Number(cx.toFixed(3)), Number(cy.toFixed(3)), Number(w.toFixed(3)), Number(h.toFixed(3))];
+  document.getElementById('dockCropCoords').textContent = `crop: [${sc.crop.join(', ')}]`;
+}
+function resetSelectedCrop() {
+  const sc = storyboard.scenes[selectedIdx]; if (!sc) return;
+  saveHistory(); sc._view_crop = { zoom:1, x:0, y:0 }; sc.crop = 'auto';
+  applyCropTransform(sc);
+  document.getElementById('dockCropCoords').textContent = 'crop: auto';
+  autoSaveDraft(); showToast('Кроп сброшен на auto');
+}
+
+(function initMonitorInteractions(){
+  const mon = document.getElementById('monitor');
+  mon.addEventListener('mousedown', (e) => {
+    if (!cropModeActive) return;
+    const sc = storyboard.scenes[selectedIdx]; if (!sc) return;
+    if (!sc._view_crop) sc._view_crop = { zoom:1, x:0, y:0 };
+    isDraggingCrop = true;
+    cropDragStart = { x: e.clientX, y: e.clientY, cx: sc._view_crop.x, cy: sc._view_crop.y };
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!isDraggingCrop || !cropModeActive) return;
+    const sc = storyboard.scenes[selectedIdx]; if (!sc) return;
+    sc._view_crop.x = cropDragStart.cx + (e.clientX - cropDragStart.x);
+    sc._view_crop.y = cropDragStart.cy + (e.clientY - cropDragStart.y);
+    applyCropTransform(sc); syncCropToScene(sc);
+  });
+  window.addEventListener('mouseup', () => { if (isDraggingCrop) { isDraggingCrop = false; autoSaveDraft(); } });
+  mon.addEventListener('wheel', (e) => {
+    if (!cropModeActive) return;
+    e.preventDefault();
+    const sc = storyboard.scenes[selectedIdx]; if (!sc) return;
+    if (!sc._view_crop) sc._view_crop = { zoom:1, x:0, y:0 };
+    sc._view_crop.zoom = Math.max(1, Math.min(3.5, Number((sc._view_crop.zoom + (e.deltaY<0?0.1:-0.1)).toFixed(2))));
+    applyCropTransform(sc); syncCropToScene(sc); autoSaveDraft();
+  }, { passive: false });
+
+  const sp = document.getElementById('monitorSplitter'), col = document.getElementById('monitorCol');
+  sp.addEventListener('mousedown', (e) => {
+    e.preventDefault(); sp.classList.add('dragging');
+    const sx = e.clientX, sw = col.getBoundingClientRect().width;
+    const onM = (me) => col.style.width = Math.max(300, Math.min(window.innerWidth*0.72, sw + me.clientX - sx)) + 'px';
+    const onU = () => { sp.classList.remove('dragging'); window.removeEventListener('mousemove', onM); window.removeEventListener('mouseup', onU); };
+    window.addEventListener('mousemove', onM); window.addEventListener('mouseup', onU);
+  });
+})();
+
+// Video Trimmer
+function updateTrimBanner(sc) {
+  const banner = document.getElementById('trimBanner');
+  if (!sc || !isSceneVideo(sc)) { banner.classList.remove('show'); return; }
+  banner.classList.add('show');
+  const vidE = attachedVideos.get(sc.file);
+  const nativeDur = Math.max(0.5, vidE?.duration || sc._video_duration || sc.duration || 5);
+  const ts = Math.max(0, Math.min(nativeDur - 0.2, Number(sc.trim_start_sec)||0));
+  const te = (sc.trim_end_sec != null && sc.trim_end_sec > ts + 0.1) ? Math.min(nativeDur, Number(sc.trim_end_sec)) : nativeDur;
+  const lPct = (ts / nativeDur) * 100, rPct = (te / nativeDur) * 100;
+  document.getElementById('trimSlideId').textContent = sc.id;
+  document.getElementById('trimSel').style.left = lPct + '%';
+  document.getElementById('trimSel').style.width = Math.max(1, rPct - lPct) + '%';
+  document.getElementById('trimHandleL').style.left = lPct + '%';
+  document.getElementById('trimHandleR').style.left = rPct + '%';
+  document.getElementById('trimRangeText').textContent = `${ts.toFixed(1)}с — ${te.toFixed(1)}с`;
+  document.getElementById('trimDurText').textContent = `${(te - ts).toFixed(1)}с`;
+  document.getElementById('trimMuteChk').checked = sc.video_muted !== false;
+}
+(function initTrimHandles(){
+  const track = document.getElementById('trimTrack');
+  document.getElementById('trimHandleL').addEventListener('mousedown', (e)=>{ e.preventDefault(); trimDragSide='L'; saveHistoryOnce(); });
+  document.getElementById('trimHandleR').addEventListener('mousedown', (e)=>{ e.preventDefault(); trimDragSide='R'; saveHistoryOnce(); });
+  window.addEventListener('mousemove', (e) => {
+    if (!trimDragSide) return;
+    const sc = storyboard.scenes[selectedIdx]; if (!sc) return;
+    const vidE = attachedVideos.get(sc.file);
+    const nativeDur = Math.max(0.5, vidE?.duration || sc._video_duration || sc.duration || 5);
+    const r = track.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+    const tVal = Math.round(frac * nativeDur * 10) / 10;
+    if (trimDragSide === 'L') {
+      const ce = sc.trim_end_sec != null ? Number(sc.trim_end_sec) : nativeDur;
+      sc.trim_start_sec = Math.max(0, Math.min(ce - 0.2, tVal));
+      if (monitorVideo.src) try { monitorVideo.currentTime = sc.trim_start_sec; } catch(err){}
+    } else {
+      const cs = Number(sc.trim_start_sec)||0;
+      sc.trim_end_sec = Math.min(nativeDur, Math.max(cs + 0.2, tVal));
+      if (monitorVideo.src) try { monitorVideo.currentTime = sc.trim_end_sec; } catch(err){}
+    }
+    updateTrimBanner(sc);
+  });
+  window.addEventListener('mouseup', () => { if (trimDragSide) { trimDragSide=null; autoSaveDraft(); } });
+})();
+
+function saveCurrentVideoTrim() {
+  const sc = storyboard.scenes[selectedIdx]; if (!sc) return;
+  const vidE = attachedVideos.get(sc.file);
+  const nativeDur = Math.max(0.5, vidE?.duration || sc._video_duration || sc.duration || 5);
+  const ts = Math.max(0, Number(sc.trim_start_sec)||0);
+  const te = sc.trim_end_sec != null ? Math.min(nativeDur, Number(sc.trim_end_sec)) : nativeDur;
+  sc.trim_start_sec = Number(ts.toFixed(2)); sc.trim_end_sec = Number(te.toFixed(2));
+  sc.duration = Math.max(0.5, Number((te - ts).toFixed(1)));
+  autoSaveDraft(); renderAll(true);
+  showToast(`Отрезок сохранён (${sc.duration}с)`);
+}
+function resetCurrentVideoTrim() {
+  const sc = storyboard.scenes[selectedIdx]; if (!sc) return;
+  saveHistory(); delete sc.trim_start_sec; delete sc.trim_end_sec;
+  updateTrimBanner(sc); autoSaveDraft(); showToast('Сброшено на весь ролик');
+}
+function fitVideoSpeedToSlide() {
+  const sc = storyboard.scenes[selectedIdx]; if (!sc) return;
+  const vidE = attachedVideos.get(sc.file), nativeDur = vidE?.duration || sc._video_duration || 0;
+  if (!nativeDur) { showToast('Сначала загрузи видео в слайд', true); return; }
+  const ts = Math.max(0, Number(sc.trim_start_sec)||0);
+  const te = (sc.trim_end_sec != null && sc.trim_end_sec > ts) ? Number(sc.trim_end_sec) : nativeDur;
+  const ratio = Number(((te - ts) / Math.max(0.5, Number(sc.duration)||4)).toFixed(2));
+  saveHistory(); sc.video_speed = ratio;
+  const dSpeed = document.getElementById('dockVidSpeed');
+  if (!Array.from(dSpeed.options).some(o => Math.abs(Number(o.value)-ratio)<0.05)) {
+    const opt = document.createElement('option'); opt.value = ratio; opt.textContent = ratio+'×'; dSpeed.appendChild(opt);
+  }
+  dSpeed.value = String(ratio); autoSaveDraft(); showToast(`Скорость: ${ratio}×`);
+}
+function updateVideoProp(k, v) { const sc = storyboard.scenes[selectedIdx]; if (sc) { sc[k] = v; autoSaveDraft(); renderMonitor(currentTime, true); } }
+
+// Inspector & Dock
+function renderInspector() {
+  const sc = storyboard.scenes[selectedIdx]; if (!sc) return;
+  const it = computeSchedule()[selectedIdx];
+  document.getElementById('inspSlideTitle').textContent = `${sc.id} · ${fmtTime(it.start)}–${fmtTime(it.end)}`;
+  document.getElementById('inspFile').value = sc.file || '';
+  document.getElementById('inspRole').value = sc.role || 'atmosphere';
+  document.getElementById('inspDur').value = sc.duration;
+  document.getElementById('inspReplica').value = sc.replica || '';
+  document.getElementById('inspPrompt').value = sc.prompt || '';
+  document.getElementById('inspMotion').value = sanitizeMotion(sc.motion);
+  document.getElementById('inspGrade').value = VALID_GRADES.includes(sc.grade) ? sc.grade : 'none';
+  document.getElementById('inspTransition').value = sanitizeTransition(sc.transition);
+  document.getElementById('inspSfx').value = VALID_SFX.includes(sc.sfx) ? sc.sfx : 'none';
+  document.getElementById('dockSlideBadge').textContent = `Выбран: ${sc.id} (${sc.duration}с)`;
+  document.getElementById('dockVidSpeed').value = String(sc.video_speed || 1);
+  document.getElementById('dockCropCoords').textContent = Array.isArray(sc.crop) ? `crop: [${sc.crop.join(', ')}]` : `crop: ${sc.crop || 'auto'}`;
+
+  // Graphics v4 UI
+  const g = sc.graphics;
+  document.getElementById('gfxType').value = (g && VALID_GFX_TYPES.includes(g.type)) ? g.type : '';
+  document.getElementById('gfxText').value = (g && g.text) ? g.text : '';
+  document.getElementById('gfxPos').value = (g && g.position) ? g.position : 'lower_third_clean';
+  updateTrimBanner(sc);
+}
+function switchDockTab(id) {
+  document.querySelectorAll('.dock-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  document.querySelectorAll('.dock-panel').forEach(p => p.classList.toggle('active', p.id === 'dock-'+id));
+}
+function updateSelectedField(f, v) { const sc = storyboard.scenes[selectedIdx]; if (sc) { sc[f]=v; autoSaveDraft(); renderTimeline(); } }
+function adjustSelectedDur(d) { const sc = storyboard.scenes[selectedIdx]; if (!sc) return; saveHistory(); sc.duration = Math.max(0.5, Math.round(((Number(sc.duration)||4)+d)*10)/10); autoSaveDraft(); renderAll(true); }
+function setSelectedDur(v) { const n=parseFloat(v); if(!isNaN(n)&&n>=0.5){ saveHistory(); storyboard.scenes[selectedIdx].duration=Math.round(n*10)/10; autoSaveDraft(); renderAll(true); } }
+
+function updateGraphicsFromUI() {
+  const sc = storyboard.scenes[selectedIdx]; if (!sc) return;
+  const t = document.getElementById('gfxType').value;
+  const txt = document.getElementById('gfxText').value.trim();
+  if (!t) { sc.graphics = null; sc.overlay = null; }
+  else {
+    sc.graphics = { type: t, text: txt, position: document.getElementById('gfxPos').value };
+    sc.overlay = null;
+  }
+  autoSaveDraft(); renderMonitor(currentTime, true, false);
+}
+function clearCurrentGraphics() {
+  const sc = storyboard.scenes[selectedIdx]; if (!sc) return;
+  saveHistory(); sc.graphics = null; sc.overlay = null;
+  renderInspector(); renderMonitor(currentTime, true, false); autoSaveDraft();
+  showToast(`Плашка убрана с ${sc.id}`);
+}
+function clearAllGraphics() {
+  if (!confirm('Убрать плашки (graphics: null) со ВСЕХ слайдов?')) return;
+  saveHistory();
+  storyboard.scenes.forEach(s => { s.graphics = null; s.overlay = null; });
+  renderInspector(); renderMonitor(currentTime, true, false); autoSaveDraft();
+  showToast('Все плашки очищены (graphics: null)');
+}
+
+function setSceneTransition(idx, tr) {
+  if (!storyboard.scenes[idx]) return;
+  storyboard.scenes[idx].transition = sanitizeTransition(tr);
+  autoSaveDraft(); renderTimeline(); renderInspector();
+}
+function applyAutoRhythmTransitions() {
+  saveHistory();
+  const sched = computeSchedule();
+  storyboard.scenes.forEach((sc, i) => {
+    if (i === 0) { sc.transition = 'cut'; return; }
+    const prev = storyboard.scenes[i - 1];
+    if (sched[i].start < 15.0) sc.transition = 'cut';
+    else if (sc.act && prev.act && sc.act !== prev.act) sc.transition = 'smoothleft';
+    else sc.transition = 'fade';
+  });
+  autoSaveDraft(); renderTimeline(); renderInspector();
+  showToast('Авто-ритм переходов применён (хук=cut, акты=smoothleft, остальное=fade)');
+}
+
+// Timeline & Honest Scaling (exact match with audio waveform!)
+function drawRuler(totalSec, wPx) {
+  const c = document.getElementById('rulerCanvas'); c.width = Math.max(600, Math.ceil(wPx)); c.height = 24;
+  const ctx = c.getContext('2d'); ctx.clearRect(0,0,c.width,24);
+  ctx.fillStyle='#8b949e'; ctx.strokeStyle='#303a4b'; ctx.font='10px monospace';
+  const step = pxPerSec >= 40 ? 2 : (pxPerSec >= 20 ? 5 : 10);
+  for (let s=0; s<=totalSec; s+=step) {
+    const x = Math.round(s*pxPerSec)+.5;
+    ctx.beginPath(); ctx.moveTo(x,8); ctx.lineTo(x,24); ctx.stroke();
+    ctx.fillText(`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`, x+3, 12);
+  }
+}
+function drawWaveform(totalSec, wPx) {
+  const c = document.getElementById('waveCanvas'); c.width = Math.max(600, Math.ceil(wPx)); c.height = 68;
+  const ctx = c.getContext('2d'); ctx.clearRect(0,0,c.width,68);
+  ctx.strokeStyle='#1f2a3c'; ctx.beginPath(); ctx.moveTo(0,34); ctx.lineTo(c.width,34); ctx.stroke();
+  if (!waveformPeaks || !attachedAudio?.duration) return;
+  const aw = attachedAudio.duration * pxPerSec;
+  // Draw vertical guide lines matching slide boundaries
+  computeSchedule().forEach(it => {
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    const x = Math.round(it.start * pxPerSec) + 0.5;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 68); ctx.stroke();
+  });
+  for (let x=0; x<Math.min(c.width, aw); x+=2) {
+    const v = waveformPeaks[Math.min(waveformPeaks.length-1, Math.floor((x/aw)*waveformPeaks.length))] || 0;
+    const h = Math.max(2, v*56);
+    ctx.fillStyle = v<0.06 ? '#26354d' : '#4493f8';
+    ctx.fillRect(x, 34-h/2, 1.5, h);
+  }
+}
+
+function trIcon(tr) {
+  if (tr === 'fade') return '◐';
+  if (tr === 'smoothleft') return '⇄';
+  return '✂';
+}
+
+function renderTimeline() {
+  const tot = getTotalDuration(), wPx = Math.max(tlScroll.clientWidth-30, Math.ceil(tot*pxPerSec)+140);
+  document.getElementById('tlWrap').style.width = wPx + 'px';
+  drawRuler(tot, wPx); drawWaveform(tot, wPx);
+
+  const sched = computeSchedule(), st = document.getElementById('slidesTrack');
+  st.innerHTML = '';
+  const filled = storyboard.scenes.filter(s => attachedImages.has(s.file) || attachedVideos.has(s.file)).length;
+  document.getElementById('statInfo').textContent = `Кадры: ${filled}/${storyboard.scenes.length} · ${fmtTime(sched.length?sched[sched.length-1].end:0)}`;
+
+  sched.forEach((it, idx) => {
+    const sc = storyboard.scenes[idx];
+    const lp = it.start * pxPerSec;
+    // Honest pixel width matching audio waveform (no 115px distortion!)
+    const wp = Math.max(36, it.dur * pxPerSec - 2);
+    const imgE = attachedImages.get(sc.file), vidE = attachedVideos.get(sc.file);
+    const blk = document.createElement('div');
+    blk.className = 'slide-block' + (vidE?' has-vid':(imgE?' has-img':'')) + (idx===selectedIdx?' selected':'');
+    blk.style.left = lp + 'px'; blk.style.width = wp + 'px';
+
+    let mediaHtml = '';
+    if (vidE) mediaHtml = `<video src="${vidE.url}" muted preload="metadata"></video>`;
+    else if (imgE) mediaHtml = `<img src="${imgE.url}">`;
+    else {
+      mediaHtml = `
+        <div class="sb-dual-btns">
+          <button class="sb-pick-btn sb-pick-photo" onclick="event.stopPropagation(); pickPhotoForSlide(${idx})">🖼 Фото</button>
+          <button class="sb-pick-btn sb-pick-video" onclick="event.stopPropagation(); pickVideoForSlide(${idx})">🎬 Видео</button>
+        </div>`;
+    }
+
+    blk.innerHTML = `
+      <div class="sb-head">
+        <span class="sb-id ${vidE?'vid':(sc.role==='evidence'?'ev':'')}">${escapeHtml(sc.id)}${vidE?' 🎬':''}</span>
+        <button class="sb-menu-btn" onclick="event.stopPropagation(); openSlideCtxMenu(event, ${idx})">⋮</button>
+      </div>
+      <div class="sb-img">${mediaHtml}</div>
+      <div class="sb-foot">
+        <span style="overflow:hidden;text-overflow:ellipsis">${escapeHtml(sc.replica || sc.file)}</span>
+        <span style="color:#79c0ff;font-family:monospace">${escapeHtml(sc.duration)}с</span>
+      </div>
+      <div class="resize-handle" title="Тяни стык (соседи подстроятся без сдвига всего ролика; зажми Shift для сдвига хвоста)"></div>`;
+
+    blk.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); openSlideCtxMenu(e, idx); };
+    blk.onclick = (e) => { if (e.target.closest('button') || e.target.classList.contains('resize-handle')) return; selectSlide(idx, {seekAudio:true, scrollTimeline:false}); };
+
+    // CapCut-style seam drag: moves shared boundary between idx and idx+1 without shifting the rest of the timeline!
+    const h = blk.querySelector('.resize-handle');
+    h.onmousedown = (e) => {
+      e.stopPropagation(); e.preventDefault(); saveHistory(); h.classList.add('dragging');
+      const sx = e.clientX;
+      const sdCur = Number(sc.duration) || 4;
+      const nextSc = storyboard.scenes[idx + 1];
+      const sdNext = nextSc ? (Number(nextSc.duration) || 4) : 0;
+      const onM = (me) => {
+        const deltaSec = (me.clientX - sx) / pxPerSec;
+        if (!me.shiftKey && nextSc) {
+          const clamped = Math.max(-(sdCur - 0.5), Math.min(sdNext - 0.5, deltaSec));
+          sc.duration = Math.round((sdCur + clamped) * 10) / 10;
+          nextSc.duration = Math.round((sdNext - clamped) * 10) / 10;
+        } else {
+          sc.duration = Math.max(0.5, Math.round((sdCur + deltaSec) * 10) / 10);
+        }
+        renderTimeline();
+        if (idx === selectedIdx) document.getElementById('inspDur').value = sc.duration;
+      };
+      const onU = () => { h.classList.remove('dragging'); window.removeEventListener('mousemove', onM); window.removeEventListener('mouseup', onU); autoSaveDraft(); renderAll(true); };
+      window.addEventListener('mousemove', onM); window.addEventListener('mouseup', onU);
+    };
+    st.appendChild(blk);
+
+    // CapCut-style Transition Button right on the seam before the next slide!
+    if (idx < storyboard.scenes.length - 1) {
+      const nextSc = storyboard.scenes[idx + 1];
+      const tr = sanitizeTransition(nextSc.transition);
+      const seamBtn = document.createElement('button');
+      seamBtn.className = `seam-tr-btn tr-${tr}`;
+      seamBtn.style.left = (it.end * pxPerSec) + 'px';
+      seamBtn.title = `Переход ${sc.id} → ${nextSc.id}: ${tr} (кликни, чтобы сменить)`;
+      seamBtn.textContent = trIcon(tr);
+      seamBtn.onclick = (e) => { e.stopPropagation(); openTrPickerMenu(e, idx + 1); };
+      st.appendChild(seamBtn);
+    }
+  });
+  playheadEl.style.transform = `translateX(${currentTime * pxPerSec}px)`;
+}
+
+// Popups (Context menu & Seam Transition Picker)
+function closeAllPopups() {
+  document.getElementById('slideCtxMenu').classList.remove('show');
+  document.getElementById('trPickerMenu').classList.remove('show');
+}
+document.addEventListener('click', (e)=>{ if(!e.target.closest('.popup-menu') && !e.target.closest('.sb-menu-btn') && !e.target.closest('.seam-tr-btn')) closeAllPopups(); });
+
+function openSlideCtxMenu(e, idx) {
+  closeAllPopups(); ctxTargetIdx = idx; selectSlide(idx, {seekAudio:false, scrollTimeline:false});
+  const m = document.getElementById('slideCtxMenu'); m.classList.add('show');
+  m.style.left = Math.min(window.innerWidth-230, Math.max(8, e.clientX))+'px';
+  m.style.top = Math.min(window.innerHeight-280, Math.max(8, e.clientY))+'px';
+}
+document.getElementById('ctxPhoto').onclick = ()=>{ closeAllPopups(); pickPhotoForSlide(ctxTargetIdx); };
+document.getElementById('ctxVideo').onclick = ()=>{ closeAllPopups(); pickVideoForSlide(ctxTargetIdx); };
+document.getElementById('ctxCopyPrompt').onclick = ()=>{ closeAllPopups(); copyPromptAt(ctxTargetIdx); };
+document.getElementById('ctxSplit').onclick = ()=>{ closeAllPopups(); splitSlideAt(ctxTargetIdx); };
+document.getElementById('ctxInsertAfter').onclick = ()=>{ closeAllPopups(); insertSlideAt(ctxTargetIdx + 1); };
+document.getElementById('ctxMoveLeft').onclick = ()=>{ closeAllPopups(); moveAt(ctxTargetIdx, -1); };
+document.getElementById('ctxMoveRight').onclick = ()=>{ closeAllPopups(); moveAt(ctxTargetIdx, 1); };
+document.getElementById('ctxDelete').onclick = ()=>{ closeAllPopups(); deleteAt(ctxTargetIdx); };
+
+function openTrPickerMenu(e, targetSceneIdx) {
+  closeAllPopups(); trTargetIdx = targetSceneIdx;
+  const sc = storyboard.scenes[targetSceneIdx]; if (!sc) return;
+  const curTr = sanitizeTransition(sc.transition);
+  const m = document.getElementById('trPickerMenu');
+  m.querySelectorAll('[data-tr]').forEach(btn => {
+    btn.classList.toggle('active-opt', btn.dataset.tr === curTr);
+    btn.onclick = () => {
+      saveHistory(); setSceneTransition(trTargetIdx, btn.dataset.tr);
+      closeAllPopups();
+      selectSlide(trTargetIdx, { seekAudio:false, scrollTimeline:false });
+      testTransitionPreview();
+    };
+  });
+  document.getElementById('trPreviewNowBtn').onclick = () => {
+    closeAllPopups(); selectSlide(trTargetIdx, { seekAudio:false, scrollTimeline:false }); testTransitionPreview();
+  };
+  document.getElementById('trInsertAtSeamBtn').onclick = () => {
+    closeAllPopups(); insertSlideAt(trTargetIdx);
+  };
+  m.classList.add('show');
+  m.style.left = Math.min(window.innerWidth-210, Math.max(8, e.clientX))+'px';
+  m.style.top = Math.min(window.innerHeight-220, Math.max(8, e.clientY))+'px';
+}
+
+// Slide operations
+function moveAt(idx, d) { const t=idx+d; if(t<0||t>=storyboard.scenes.length) return; saveHistory(); [storyboard.scenes[idx], storyboard.scenes[t]]=[storyboard.scenes[t], storyboard.scenes[idx]]; renumberIds(); selectSlide(t); renderAll(true); }
+function moveSelected(d) { moveAt(selectedIdx, d); }
+function deleteAt(idx) { if(storyboard.scenes.length<=1) return; if(!confirm(`Удалить ${storyboard.scenes[idx].id}?`)) return; saveHistory(); storyboard.scenes.splice(idx,1); renumberIds(); selectedIdx=Math.max(0,Math.min(selectedIdx,storyboard.scenes.length-1)); currentMonitorSlideId=null; renderAll(true); }
+function deleteSelected() { deleteAt(selectedIdx); }
+function splitSlideAt(idx) {
+  saveHistory(); const orig=storyboard.scenes[idx]; const half=Math.max(1, Math.round((Number(orig.duration)||4)*5)/10);
+  orig.duration=half; const cp=JSON.parse(JSON.stringify(orig)); cp.file=orig.file.replace(/(\.[a-z0-9]+)$/i,'_p2$1'); cp.transition='cut';
+  storyboard.scenes.splice(idx+1,0,cp); renumberIds(); selectSlide(idx+1, {seekAudio:false, scrollTimeline:true}); renderAll(true);
+}
+function splitAtPlayhead() {
+  const act=computeSchedule().find(x=>currentTime>x.start+0.5 && currentTime<x.end-0.5);
+  if(!act) { insertSlideAt(selectedIdx+1); return; }
+  saveHistory(); const orig=storyboard.scenes[act.idx];
+  const l=Math.round((currentTime-act.start)*10)/10, r=Math.round((act.end-currentTime)*10)/10;
+  orig.duration=l; const cp=JSON.parse(JSON.stringify(orig)); cp.duration=r; cp.file=orig.file.replace(/(\.[a-z0-9]+)$/i,'_p2$1'); cp.transition='cut';
+  storyboard.scenes.splice(act.idx+1,0,cp); renumberIds(); selectSlide(act.idx+1, {seekAudio:false, scrollTimeline:true}); renderAll(true);
+}
+function insertSlideAt(pos) {
+  saveHistory(); const p=String(pos+1).padStart(2,'0');
+  storyboard.scenes.splice(pos,0,{ id:'S'+p, act:'insert', word_anchor:'', replica:'', file:`S${p}.png`, role:'atmosphere', crop:'auto', grade:'none', duration:4, motion:'zoom_in', transition:'cut', graphics:null, sfx:'none', fallback:null, prompt:'' });
+  renumberIds(); selectSlide(pos, {seekAudio:true, scrollTimeline:true}); renderAll(true);
+}
+function insertSlideAfterSelected() { insertSlideAt(selectedIdx+1); }
+function copyPromptAt(idx) { const sc=storyboard.scenes[idx]; navigator.clipboard.writeText(sc?.prompt||'').then(()=>showToast(`Промпт ${sc.id} скопирован`)); }
+function copySelectedPrompt() { copyPromptAt(selectedIdx); }
+
+// Full Script Modal
+function openScriptModal() {
+  const list = document.getElementById('scriptList'); list.innerHTML = '';
+  const sched = computeSchedule();
+  storyboard.scenes.forEach((sc, i) => {
+    const it = sched[i];
+    const row = document.createElement('div');
+    row.className = 'script-row' + (i === selectedIdx ? ' cur' : '');
+    row.innerHTML = `
+      <div class="script-meta">
+        <button class="btn btn-xs ${i===selectedIdx?'btn-blue':''}" onclick="selectSlide(${i}, {seekAudio:true, scrollTimeline:true}); closeScriptModal()">${escapeHtml(sc.id)} ▶</button>
+        <span style="color:#79c0ff">${fmtTime(it.start)}–${fmtTime(it.end)}</span>
+        <span style="color:var(--muted)">${escapeHtml(sc.duration)}с · ${sanitizeTransition(sc.transition)}</span>
+      </div>
+      <textarea data-idx="${i}" placeholder="Текст реплики для ${escapeHtml(sc.id)}...">${escapeHtml(sc.replica)}</textarea>`;
+    row.querySelector('textarea').oninput = (e) => {
+      storyboard.scenes[i].replica = e.target.value;
+      if (i === selectedIdx) document.getElementById('inspReplica').value = e.target.value;
+      autoSaveDraft(); renderTimeline();
+    };
+    list.appendChild(row);
+  });
+  document.getElementById('scriptModal').style.display = 'flex';
+}
+function closeScriptModal() { document.getElementById('scriptModal').style.display = 'none'; }
+function copyCleanTtsFromScript() {
+  const pv = document.getElementById('ttsPauseSelect').value;
+  const txt = storyboard.scenes.map(sc => {
+    let t = (sc.replica || '').trim(); if (!t) return '';
+    if (pv) { if (!/[.!?…]$/.test(t)) t += '.'; t += ` {{pause=${pv}}}`; }
+    return t;
+  }).filter(Boolean).join('\n\n');
+  navigator.clipboard.writeText(txt).then(() => showToast('Чистый текст для озвучки скопирован!'));
+}
+
+// Audio & Music
+async function handleAudioFile(file) {
+  if (!file) return;
+  if (attachedAudio?.url) URL.revokeObjectURL(attachedAudio.url);
+  if (isPlaying) togglePlay();
+  const url = URL.createObjectURL(file); audioEl.src = url;
+  attachedAudio = { file, name:file.name, duration:0, url };
+  storyboard.audio_file = file.name;
+  document.getElementById('delAudioBtn').disabled = false;
+  document.getElementById('audioFileNameLabel').textContent = `(${file.name})`;
+  document.getElementById('waveEmpty').style.display = 'none';
+  try {
+    const ab = await (new (window.AudioContext||window.webkitAudioContext)()).decodeAudioData(await file.arrayBuffer());
+    attachedAudio.duration = ab.duration;
+    const ch = ab.getChannelData(0), n = Math.min(20000, Math.max(400, Math.floor(ab.duration*30))), bs = Math.max(1, Math.floor(ch.length/n));
+    const peaks = new Float32Array(n); let mx=0.001;
+    for(let i=0;i<n;i++){ let p=0; for(let j=i*bs;j<Math.min((i+1)*bs,ch.length);j+=Math.max(1,Math.floor(bs/12))) p=Math.max(p,Math.abs(ch[j])); peaks[i]=p; if(p>mx)mx=p; }
+    for(let i=0;i<n;i++) peaks[i]/=mx;
+    waveformPeaks = peaks; renderTimeline(); showToast(`Озвучка: ${fmtTime(ab.duration)}`);
+  } catch(e) { audioEl.onloadedmetadata = ()=>{ attachedAudio.duration=audioEl.duration; renderTimeline(); }; }
+}
+function removeAudio() {
+  if(isPlaying) togglePlay(); audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load();
+  attachedAudio=null; waveformPeaks=null; storyboard.audio_file=''; document.getElementById('delAudioBtn').disabled=true;
+  document.getElementById('audioFileNameLabel').textContent=''; document.getElementById('waveEmpty').style.display='block'; renderTimeline();
+}
+function handleMusicFile(file) {
+  if(!file) return;
+  if(attachedMusic?.url) URL.revokeObjectURL(attachedMusic.url);
+  const url=URL.createObjectURL(file); musicEl.src=url; musicEl.volume=Number(document.getElementById('musicVolSlider').value)/100;
+  attachedMusic={file, name:file.name, url};
+  document.getElementById('musicFileName').textContent=file.name; document.getElementById('delMusicBtn').disabled=false;
+}
+function updateMusicVolume(v) { document.getElementById('musicVolLabel').textContent=v+'%'; musicEl.volume=Number(v)/100; }
+function toggleMusicMute() { musicMuted=!musicMuted; musicEl.muted=musicMuted; document.getElementById('musicMuteBtn').textContent=musicMuted?'🔇':'🔊'; }
+function removeMusic() { musicEl.pause(); musicEl.removeAttribute('src'); attachedMusic=null; document.getElementById('musicFileName').textContent='Не загружена'; document.getElementById('delMusicBtn').disabled=true; }
+
+// Zoom & Ruler Seek
+function setZoom(v) { pxPerSec=Math.max(12,Math.min(100,Number(v))); document.getElementById('zoomSlider').value=pxPerSec; document.getElementById('zoomLabel').textContent=pxPerSec+' px/с'; renderTimeline(); }
+function changeZoom(d) { setZoom(pxPerSec+d); }
+function autoFitToAudio() {
+  if(!attachedAudio?.duration){ showToast('Сначала загрузи озвучку', true); return; }
+  saveHistory(); const cur=storyboard.scenes.reduce((a,s)=>a+(Number(s.duration)||4),0);
+  if(cur>0){ const k=attachedAudio.duration/cur; storyboard.scenes.forEach(s=>s.duration=Math.max(1,Math.round((Number(s.duration)||4)*k*10)/10)); renderAll(true); showToast('Длины пропорционально подогнаны под аудио'); }
+}
+['rulerCanvas','waveTrack'].forEach(id=>{
+  const el=document.getElementById(id);
+  el.addEventListener('mousedown',(e)=>{
+    const fn=(ev)=>{ const r=el.getBoundingClientRect(); seekTo(Math.max(0,ev.clientX-r.left)/pxPerSec); };
+    fn(e); const u=()=>{ window.removeEventListener('mousemove',fn); window.removeEventListener('mouseup',u); };
+    window.addEventListener('mousemove',fn); window.addEventListener('mouseup',u);
+  });
+});
+
+// Bulk media (photos & videos)
+async function handleBulkFiles(list) {
+  const files = Array.from(list || []);
+  const project = storyboard;
+  let matched = 0, before = 0, after = 0;
+  for (const f of files) {
+    if (storyboard !== project) return;
+    const name = f.name.toLowerCase();
+    const idMatch = name.match(/(?:^|[^a-z0-9])s(\d{1,3}[a-z]?)(?:[^a-z0-9]|$)/i);
+    const exact = project.scenes.filter(scene => (scene.file || '').toLowerCase() === name ||
+      attachedImages.get(scene.file)?.sourceName?.toLowerCase() === name);
+    const byId = idMatch && project.scenes.find(scene => {
+      const id = (scene.id || '').toLowerCase();
+      return id === 's' + idMatch[1] || id === 's' + idMatch[1].padStart(2, '0');
+    });
+    const hit = exact[0] || byId || project.scenes.find(scene => scene.id && name.includes(scene.id.toLowerCase()));
+    if (!hit) continue;
+    if (isVideoFile(f.name) || f.type.startsWith('video/')) {
+      hit.file = f.name;
+      const entry = { file: f, url: URL.createObjectURL(f), duration: 0 };
+      hit.media_type = 'video'; attachedVideos.set(f.name, entry); attachedImages.delete(f.name);
+      const probe = document.createElement('video'); probe.preload = 'metadata'; probe.src = entry.url;
+      probe.onloadedmetadata = () => { if (isFinite(probe.duration) && probe.duration > 0.1) { entry.duration = probe.duration; hit._video_duration = Number(probe.duration.toFixed(2)); if (hit.trim_end_sec == null) hit.trim_end_sec = Number(probe.duration.toFixed(2)); } };
+    } else {
+      const photo = await compressStudioPhoto(f);
+      if (storyboard !== project) return;
+      const scenes = (exact.length ? exact : [hit]).filter(scene => project.scenes.includes(scene));
+      if (!scenes.length) continue;
+      attachStudioPhoto(scenes, f, photo);
+      before += f.size;
+      after += photo.size;
+    }
+    matched++;
+  }
+  currentMonitorSlideId = null;
+  autoSaveDraft();
+  renderAll(true);
+  showPhotoSavings(`Разложено медиа: ${matched} из ${files.length}`, before, after, matched === 0);
+}
+
+// Project I/O — UNIVERSAL SINGLE-WINDOW LOADER (.json, .txt, .zip, audio, images, video)
+function startBlankProject() {
+  if (!confirm('Очистить всё и начать пустой ролик?')) return;
+  const pid = prompt('Имя папки проекта (латиницей):', 'new_video_01') || 'new_video_01';
+  document.getElementById('projectIdInput').value = pid;
+  attachedImages.clear(); attachedVideos.clear(); removeAudio();
+  storyboard = {
+    schema_version: '4.0', project_id: pid, mode: 'draft', alignment_mode: 'auto_whisper', audio_file: '', music_mode: 'dark_ambient',
+    scenes: [
+      { id: 'S01', act: 'hook', word_anchor: '', replica: '', file: 'S01.png', role: 'atmosphere', crop: 'auto', grade: 'none', duration: 4, motion: 'zoom_in', transition: 'cut', graphics: null, sfx: 'none', fallback: null, prompt: '' }
+    ]
+  };
+  document.getElementById('alignModeSel').value = 'auto_whisper';
+  document.getElementById('srvStatusText').textContent = 'Пустой проект. Перетащи .json / .zip, озвучку или картинки.';
+  selectedIdx = 0; currentTime = 0; currentMonitorSlideId = null; renderAll(true);
+}
+
+function applyParsedJsonText(rawText, label) {
+  const trimmed = String(rawText || '').replace(/^\uFEFF/, '').trim();
+  if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
+    throw new Error(
+      `Файл «${label || 'текст'}» — это обычный текст (скорее всего, текст для озвучки *_tts.txt), а не файл выпуска с промптами.\n\n` +
+      `Нужен файл с расширением .json (внутри начинается со скобки "{" и содержит все слайды и промпты для Nano Banana / Flow).`
+    );
+  }
+  const p = JSON.parse(trimmed);
+  if (!Array.isArray(p.scenes)) throw new Error('В JSON нет списка слайдов (scenes)');
+  const hasMedia = attachedImages.size > 0 || attachedVideos.size > 0;
+  const keepMedia = hasMedia ? confirm('Сохранить уже загруженные фото/видео и привязать их к новым сценам по номеру (S01, S02...)?\n\nOK = оставить медиа\nОтмена = очистить всё и открыть новый выпуск') : false;
+
+  const mediaById = new Map();
+  if (keepMedia) {
+    storyboard.scenes.forEach(oldSc => {
+      if (attachedVideos.has(oldSc.file)) mediaById.set(oldSc.id, { type: 'video', name: oldSc.file });
+      else if (attachedImages.has(oldSc.file)) mediaById.set(oldSc.id, { type: 'image', name: oldSc.file });
+    });
+  } else {
+    attachedImages.clear(); attachedVideos.clear();
+  }
+
+  normalizeScenesDurations(p.scenes);
+  storyboard = p;
+  if (keepMedia) {
+    storyboard.scenes.forEach(sc => {
+      if (!attachedImages.has(sc.file) && !attachedVideos.has(sc.file) && mediaById.has(sc.id)) {
+        const m = mediaById.get(sc.id);
+        sc.file = m.name; sc.media_type = m.type;
+      }
+    });
+  }
+
+  if (p.project_id) document.getElementById('projectIdInput').value = p.project_id;
+  if (p.mode) document.getElementById('renderModeSel').value = p.mode;
+  if (p.alignment_mode === 'manual' || p.alignment_mode === 'auto_whisper') {
+    document.getElementById('alignModeSel').value = p.alignment_mode;
+  } else if (!document.getElementById('alignModeSel').value) {
+    document.getElementById('alignModeSel').value = 'auto_whisper';
+  }
+  if (p.music_mode) document.getElementById('musicModeSel').value = p.music_mode;
+
+  selectedIdx = 0; currentMonitorSlideId = null; renderAll(true);
+  const prCnt = storyboard.scenes.filter(s => (s.prompt || '').trim()).length;
+  document.getElementById('srvStatusText').textContent = `✅ Открыт выпуск: ${p.project_id || label} · ${storyboard.scenes.length} сцен · промптов: ${prCnt}`;
+  showToast(`Открыт ${p.project_id || label} (${storyboard.scenes.length} сцен)`);
+}
+
+// Pure-JS ZIP reader (supports Stored=0 & Deflate=8 via browser DecompressionStream)
+async function extractZipFiles(zipFile) {
+  const buf = new Uint8Array(await zipFile.arrayBuffer());
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let eocdPos = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65558); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocdPos = i; break; }
+  }
+  if (eocdPos < 0) throw new Error('Не найден конец ZIP-архива (файл повреждён)');
+  const totalEntries = dv.getUint16(eocdPos + 10, true);
+  let cdPos = dv.getUint32(eocdPos + 16, true);
+  const dec = new TextDecoder('utf-8');
+  const out = [];
+
+  for (let idx = 0; idx < totalEntries; idx++) {
+    if (dv.getUint32(cdPos, true) !== 0x02014b50) break;
+    const method = dv.getUint16(cdPos + 10, true);
+    const compSize = dv.getUint32(cdPos + 20, true);
+    const nameLen = dv.getUint16(cdPos + 28, true);
+    const extraLen = dv.getUint16(cdPos + 30, true);
+    const commentLen = dv.getUint16(cdPos + 32, true);
+    const localOff = dv.getUint32(cdPos + 42, true);
+    const rawPath = dec.decode(buf.subarray(cdPos + 46, cdPos + 46 + nameLen));
+    cdPos += 46 + nameLen + extraLen + commentLen;
+
+    if (rawPath.endsWith('/') || rawPath.startsWith('__MACOSX/')) continue;
+    const baseName = rawPath.split('/').pop();
+    if (!baseName) continue;
+
+    if (dv.getUint32(localOff, true) !== 0x04034b50) continue;
+    const lNameLen = dv.getUint16(localOff + 26, true);
+    const lExtraLen = dv.getUint16(localOff + 28, true);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    const compData = buf.subarray(dataStart, dataStart + compSize);
+
+    let fileBytes;
+    if (method === 0) {
+      fileBytes = compData;
+    } else if (method === 8) {
+      if (typeof DecompressionStream === 'undefined') throw new Error('Браузер не поддерживает распаковку ZIP (открой в свежем Chrome/Edge)');
+      const ds = new DecompressionStream('deflate-raw');
+      const writer = ds.writable.getWriter();
+      writer.write(compData); writer.close();
+      fileBytes = new Uint8Array(await new Response(ds.readable).arrayBuffer());
+    } else {
+      continue;
+    }
+
+    const mime = baseName.endsWith('.json') ? 'application/json'
+      : baseName.endsWith('.mp3') ? 'audio/mpeg'
+      : baseName.endsWith('.wav') ? 'audio/wav'
+      : baseName.endsWith('.mp4') ? 'video/mp4'
+      : baseName.endsWith('.png') ? 'image/png'
+      : /\.(jpg|jpeg)$/i.test(baseName) ? 'image/jpeg'
+      : baseName.endsWith('.webp') ? 'image/webp'
+      : 'application/octet-stream';
+    out.push(new File([fileBytes], baseName, { type: mime }));
+  }
+  return out;
+}
+
+async function handleUniversalFiles(fileList) {
+  const incoming = Array.from(fileList || []);
+  if (!incoming.length) return;
+
+  const expanded = [];
+  for (const f of incoming) {
+    if (/\.zip$/i.test(f.name)) {
+      try {
+        showToast(`Распаковываю архив ${f.name}...`);
+        const inside = await extractZipFiles(f);
+        expanded.push(...inside);
+      } catch (e) {
+        alert(`Не удалось открыть архив ${f.name}:\n${e.message}`);
+      }
+    } else {
+      expanded.push(f);
+    }
+  }
+
+  // 1. Load storyboard JSON first (even if saved as gemini-code-*.txt)
+  const jsonCandidates = expanded.filter(f => /\.(json|txt)$/i.test(f.name) && !/capcut_timings/i.test(f.name));
+  // Prefer files actually named *storyboard* or *studio*.json over generic .txt
+  jsonCandidates.sort((a, b) => {
+    const score = (fn) => (/\.json$/i.test(fn) ? 2 : 0) + (/(storyboard|studio)/i.test(fn) ? 4 : 0);
+    return score(b.name) - score(a.name);
+  });
+  let loadedJson = false;
+  for (const jf of jsonCandidates) {
+    const txt = await jf.text();
+    const t = txt.replace(/^\uFEFF/, '').trim();
+    if (t.startsWith('{') && t.includes('"scenes"')) {
+      try {
+        applyParsedJsonText(txt, jf.name);
+        loadedJson = true;
+        break;
+      } catch (e) {
+        alert(`Ошибка в файле ${jf.name}:\n${e.message}`);
+      }
+    }
+  }
+  // If user selected ONLY a non-JSON .txt (like *_tts.txt), explain clearly
+  if (!loadedJson && expanded.length === 1 && /\.(json|txt)$/i.test(expanded[0].name)) {
+    const txt = await expanded[0].text();
+    try { applyParsedJsonText(txt, expanded[0].name); }
+    catch (e) { alert(e.message); }
+    return;
+  }
+
+  // 2. Load audio (.mp3, .wav, .m4a, .ogg)
+  if (loadedJson) attachedProjectMusic = null;
+  const musicFile = storyboard.music_file && expanded.find(f => f.name === storyboard.music_file);
+  if (musicFile) attachedProjectMusic = musicFile;
+  const isAudio = f => f.type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|opus|flac)$/i.test(f.name);
+  const audioFile = expanded.find(f => f.name === storyboard.audio_file && isAudio(f))
+    || expanded.find(f => f.name !== storyboard.music_file && isAudio(f));
+  if (audioFile) await handleAudioFile(audioFile);
+
+  // 3. Attach photos and videos to matching slides
+  const mediaFiles = expanded.filter(f => f.type.startsWith('image/') || f.type.startsWith('video/') || /\.(png|jpg|jpeg|webp|mp4|webm|mov|m4v)$/i.test(f.name));
+  if (mediaFiles.length) await handleBulkFiles(mediaFiles);
+}
+
+function handleUniversalFileInput(ev) {
+  handleUniversalFiles(ev.target.files);
+  ev.target.value = '';
+}
+
+function openPasteJsonModal() {
+  document.getElementById('pasteJsonArea').value = '';
+  document.getElementById('pasteJsonModal').style.display = 'flex';
+  setTimeout(() => document.getElementById('pasteJsonArea').focus(), 50);
+}
+function closePasteJsonModal() { document.getElementById('pasteJsonModal').style.display = 'none'; }
+function applyPastedJson() {
+  try { applyParsedJsonText(document.getElementById('pasteJsonArea').value, 'вставленный код'); closePasteJsonModal(); }
+  catch (e) { alert('Ошибка:\n' + e.message); }
+}
+
+// Drag-and-drop ANY file (.json, .zip, .mp3, images, video) anywhere onto the window
+let dragCounter = 0;
+window.addEventListener('dragenter', (e) => {
+  if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
+  dragCounter++;
+  document.getElementById('dropOverlay').classList.add('show');
+});
+window.addEventListener('dragleave', (e) => {
+  dragCounter = Math.max(0, dragCounter - 1);
+  if (dragCounter === 0) document.getElementById('dropOverlay').classList.remove('show');
+});
+window.addEventListener('dragover', (e) => {
+  if (Array.from(e.dataTransfer?.types || []).includes('Files')) e.preventDefault();
+});
+window.addEventListener('drop', (e) => {
+  if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
+  e.preventDefault(); dragCounter = 0;
+  document.getElementById('dropOverlay').classList.remove('show');
+  if (e.dataTransfer.files?.length) handleUniversalFiles(e.dataTransfer.files);
+});
+
+function saveStudioDraftJson() {
+  const pid = (document.getElementById('projectIdInput').value || 'project').trim();
+  storyboard.project_id = pid;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(storyboard, null, 2)], { type: 'application/json' }));
+  a.download = `${pid}_studio.json`; a.click(); autoSaveDraft(); showToast('Черновик сохранён');
+}
+function autoSaveDraft() { try { localStorage.setItem('yt_studio_universal_draft', JSON.stringify({ pid: document.getElementById('projectIdInput').value, selectedIdx, storyboard })); } catch (e) {} }
+
+// STRICT CONTRACT v4.0 COMPILER + CLEAN AUTO-RENAMING (S01.jpg, S02.mp4, audio.mp3)
+async function buildContractV4Export() {
+  const pid = (document.getElementById('projectIdInput').value || 'project').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+  const mode = document.getElementById('renderModeSel').value || 'draft';
+  const alignMode = document.getElementById('alignModeSel').value || '';
+  const musicMode = document.getElementById('musicModeSel').value || 'dark_ambient';
+
+  const sched = computeSchedule();
+  const files = [];
+  const addedFileNames = new Set();
+
+  // Clean audio filename
+  let cleanAudioName = storyboard.audio_file || 'voiceover.mp3';
+  if (attachedAudio) {
+    const extMatch = (attachedAudio.name || '').match(/(\.[a-z0-9]+)$/i);
+    const aExt = extMatch ? extMatch[1].toLowerCase() : '.mp3';
+    cleanAudioName = `voiceover${aExt}`;
+    files.push({ name: cleanAudioName, data: new Uint8Array(await attachedAudio.file.arrayBuffer()) });
+  }
+
+  const cleanScenes = [];
+  let cursorMs = 0;
+  for (let i = 0; i < storyboard.scenes.length; i++) {
+    const sc = storyboard.scenes[i];
+    const it = sched[i];
+    const vidE = attachedVideos.get(sc.file);
+    const imgE = attachedImages.get(sc.file);
+
+    // Auto-rename media cleanly by slide ID (S01.jpg, S02.mp4) — eliminates Cyrillic & ellipsis bugs!
+    let exportFileName = sc.file;
+    if (vidE) {
+      const extM = (vidE.file.name || '').match(/(\.[a-z0-9]+)$/i);
+      exportFileName = `${sc.id}${extM ? extM[1].toLowerCase() : '.mp4'}`;
+      if (!addedFileNames.has(exportFileName)) {
+        files.push({ name: exportFileName, data: new Uint8Array(await vidE.file.arrayBuffer()) });
+        addedFileNames.add(exportFileName);
+      }
+    } else if (imgE) {
+      const extM = (imgE.file.name || '').match(/(\.[a-z0-9]+)$/i);
+      let ext = extM ? extM[1].toLowerCase() : '.png';
+      if (ext === '.jpeg') ext = '.jpg';
+      exportFileName = `${sc.id}${ext}`;
+      if (!addedFileNames.has(exportFileName)) {
+        files.push({ name: exportFileName, data: new Uint8Array(await imgE.file.arrayBuffer()) });
+        addedFileNames.add(exportFileName);
+      }
+    }
+
+    // Strict white-listed graphics or null
+    let cleanGfx = null;
+    if (sc.graphics && VALID_GFX_TYPES.includes(sc.graphics.type) && (sc.graphics.text || '').trim()) {
+      cleanGfx = {
+        type: sc.graphics.type,
+        text: sc.graphics.text.trim(),
+        position: sc.graphics.position || 'lower_third_clean'
+      };
+    }
+
+    const videoOptions = {};
+    if (vidE || /\.(mp4|webm|mov|mkv)$/i.test(sc.file || '')) {
+      for (const key of ['trim_start_sec', 'trim_end_sec', 'video_speed', 'video_muted']) {
+        if (sc[key] != null) videoOptions[key] = sc[key];
+      }
+    }
+    // Strict CONTRACT v4.0 scene object
+    cleanScenes.push({
+      id: sc.id,
+      act: sc.act || 'main',
+      word_anchor: (sc.word_anchor || '').trim() || extractWordAnchor(sc.replica),
+      replica: (sc.replica || '').trim(),
+      file: exportFileName,
+      ...videoOptions,
+      role: (sc.role === 'evidence') ? 'evidence' : 'atmosphere',
+      crop: Array.isArray(sc.crop) ? sc.crop : (sc.crop || 'auto'),
+      grade: VALID_GRADES.includes(sc.grade) ? sc.grade : 'none',
+      motion: sanitizeMotion(sc.motion),
+      transition: i === 0 ? 'cut' : sanitizeTransition(sc.transition),
+      graphics: cleanGfx,
+      sfx: VALID_SFX.includes(sc.sfx) ? sc.sfx : 'none',
+      fallback: null,
+      start_ms: cursorMs,
+      end_ms: (cursorMs += Math.max(500, Math.round(it.dur * 1000)))
+    });
+  }
+
+  const cleanStoryboard = {
+    schema_version: '4.0',
+    project_id: pid,
+    mode: mode,
+    audio_file: cleanAudioName,
+    music_mode: musicMode,
+    transition_ms: 400,
+    scenes: cleanScenes
+  };
+  if (alignMode) cleanStoryboard.alignment_mode = alignMode;
+  if (storyboard.music_file) {
+    if (!attachedProjectMusic || attachedProjectMusic.name !== storyboard.music_file) {
+      throw new Error('Добавь файл фоновой музыки ' + storyboard.music_file + ' в пакет.');
+    }
+    cleanStoryboard.music_file = 'background_music' + (attachedProjectMusic.name.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();
+    files.push({name: cleanStoryboard.music_file, data: new Uint8Array(await attachedProjectMusic.arrayBuffer())});
+  }
+
+  files.push({ name: 'storyboard.json', data: new TextEncoder().encode(JSON.stringify(cleanStoryboard, null, 2)) });
+  return { pid, files, cleanStoryboard };
+}
+
+// Pure-JS ZIP builder
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[i]=c>>>0;}return t;})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC_T[(c^b[i])&0xFF]^(c>>>8);return(c^0xFFFFFFFF)>>>0;}
+function makeZipBlob(entries){
+  const enc=new TextEncoder(),lp=[],cp=[];let off=0;
+  for(const it of entries){
+    const nb=enc.encode(it.name),d=it.data,crc=crc32(d),sz=d.length;
+    const lh=new DataView(new ArrayBuffer(30));lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);
+    lh.setUint32(14,crc,true);lh.setUint32(18,sz,true);lh.setUint32(22,sz,true);lh.setUint16(26,nb.length,true);lp.push(new Uint8Array(lh.buffer),nb,d);
+    const ch=new DataView(new ArrayBuffer(46));ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);
+    ch.setUint32(16,crc,true);ch.setUint32(20,sz,true);ch.setUint32(24,sz,true);ch.setUint16(28,nb.length,true);ch.setUint32(42,off,true);cp.push(new Uint8Array(ch.buffer),nb);off+=30+nb.length+sz;
+  }
+  let cs=0;cp.forEach(p=>cs+=p.length);const eocd=new DataView(new ArrayBuffer(22));
+  eocd.setUint32(0,0x06054b50,true);eocd.setUint16(8,entries.length,true);eocd.setUint16(10,entries.length,true);eocd.setUint32(12,cs,true);eocd.setUint32(16,off,true);
+  return new Blob([...lp,...cp,new Uint8Array(eocd.buffer)],{type:'application/zip'});
+}
+
+async function exportZip() {
+  showToast('Собираю архив для сервера...');
+  let pack;
+  try { pack = await buildContractV4Export(); }
+  catch (err) { showToast(err.message, true); return; }
+  const { pid, files } = pack;
+  const blob = makeZipBlob(files.map(f => ({ name: `${pid}/${f.name}`, data: f.data })));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `${pid}_v4_pack.zip`; a.click();
+  showToast(`Готово: ${pid}_v4_pack.zip (${files.length} файлов)`);
+}
+
+async function exportToFolder() {
+  if (!window.showDirectoryPicker) { alert('Используй Chrome/Edge или кнопку ZIP'); return; }
+  try {
+    const dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+    const { pid, files } = await buildContractV4Export();
+    const sub = await dir.getDirectoryHandle(pid, { create: true });
+    for (const f of files) {
+      const fh = await sub.getFileHandle(f.name, { create: true });
+      const w = await fh.createWritable(); await w.write(f.data); await w.close();
+    }
+    showToast(`Сохранено ${files.length} файлов в ${pid}/`);
+  } catch(e) { if (e.name !== 'AbortError') alert(e.message); }
+}
+
+// DIRECT 1-CLICK SUBMIT TO hermes-01 SERVER (POST /api/submit_pack)
+async function submitToServer() {
+  const adv = document.getElementById('srvAdvanced');
+  const urlInp = document.getElementById('serverUrlInput');
+  const tokInp = document.getElementById('studioTokenInput');
+  const url = IS_EDITOR_STUDIO ? EDITOR_SUBMIT_PATH : (urlInp.value || '').trim();
+  const token = IS_EDITOR_STUDIO ? '' : normalizeStudioToken(tokInp.value);
+  const sameOrigin = isSameOriginEndpoint(url);
+
+  if (!url) {
+    adv.classList.add('show');
+    urlInp.focus();
+    alert('Укажи адрес редактора в «⚙ Настройки сервера» (например https://адрес-редактора/api/submit_pack или /api/submit_pack, если HTML открыт на том же HTTPS-адресе).');
+    return;
+  }
+  if (!sameOrigin && !token) {
+    adv.classList.add('show');
+    tokInp.focus();
+    alert('Нужен токен Studio (действует 24 ч).\nПолучи его на hermes-01 командой:\n' + STUDIO_TOKEN_CMD + '\nи вставь в поле «Токен Studio (24 ч)».');
+    return;
+  }
+
+  // Pre-flight checks before building & uploading the archive
+  const warnings = [];
+  if (!attachedAudio) warnings.push('— Не загружена озвучка (.mp3 / .wav)');
+  const missingMedia = storyboard.scenes
+    .filter(sc => !attachedImages.has(sc.file) && !attachedVideos.has(sc.file))
+    .map(sc => sc.id);
+  if (missingMedia.length) {
+    const preview = missingMedia.slice(0, 8).join(', ') + (missingMedia.length > 8 ? '…' : '');
+    warnings.push(`— Без фото/видео: ${missingMedia.length} сцен (${preview})`);
+  }
+  const alignModeVal = document.getElementById('alignModeSel').value || 'manual';
+  if (alignModeVal !== 'auto_whisper' && attachedAudio?.duration) {
+    const planMs = computeSchedule().reduce((a, it) => a + Math.max(500, Math.round(it.dur * 1000)), 0);
+    const audioMs = Math.round(attachedAudio.duration * 1000);
+    const diffMs = Math.abs(planMs - audioMs);
+    if (diffMs > 1000) {
+      warnings.push(`— В режиме manual длина слайдов (${(planMs/1000).toFixed(1)} с) расходится с аудио (${(audioMs/1000).toFixed(1)} с) на ${(diffMs/1000).toFixed(1)} с (сервер ждёт ≤ 1.0 с)`);
+    }
+  }
+  if (warnings.length) {
+    if (!confirm('Перед отправкой есть замечания:\n' + warnings.join('\n') + '\n\nВсё равно отправить?')) return;
+  }
+
+  const btn = document.getElementById('sendServerBtn');
+  const dot = document.getElementById('srvDot');
+  const st = document.getElementById('srvStatusText');
+  btn.disabled = true; btn.textContent = '⏳ Отправка...';
+  st.textContent = 'Упаковываю архив (CONTRACT v4.0) и отправляю на hermes-01...';
+  try {
+    const { pid, files } = await buildContractV4Export();
+    const zipBlob = makeZipBlob(files.map(f => ({ name: `${pid}/${f.name}`, data: f.data })));
+    const fd = new FormData();
+    fd.append('project_id', pid);
+    fd.append('file', zipBlob, `${pid}_v4_pack.zip`);
+
+    const fetchOpts = { method: 'POST', body: fd };
+    if (token) {
+      fetchOpts.headers = { 'Authorization': `Bearer ${token}` };
+    }
+    // Use cookie rk on same-origin; omit credentials on cross-origin so Bearer + wildcard CORS never clash
+    fetchOpts.credentials = sameOrigin ? 'same-origin' : 'omit';
+
+    const resp = await fetch(url, fetchOpts);
+    const text = await resp.text();
+    let data = {};
+    try { data = JSON.parse(text); } catch (e) { data = { raw: text }; }
+
+    if (resp.status === 401 || resp.status === 403) {
+      if (IS_EDITOR_STUDIO) {
+        throw new Error('Сессия истекла. Войди в редактор в новой вкладке и повтори отправку здесь.');
+      }
+      adv.classList.add('show');
+      tokInp.focus();
+      throw new Error(sameOrigin && !token
+        ? 'Сессия cookie rk недействительна — перелогинься в редакторе или вставь токен Studio'
+        : 'Токен Studio неверный или истёк (действует 24 ч). Получи новый через server.py studio-token');
+    }
+    if (!resp.ok) {
+      throw new Error(data.detail || data.error || data.message || (data.raw && data.raw.slice(0, 180)) || `HTTP ${resp.status}`);
+    }
+
+    dot.className = 'srv-dot ok';
+    const queueLabel = data.status || 'в очереди';
+    st.textContent = `✅ Принято сервером: ${pid} (${queueLabel}) — жди черновик в @zabiray_video_bot`;
+    showToast(`Отправлено на hermes-01: ${pid}`);
+  } catch (err) {
+    dot.className = 'srv-dot err';
+    const msg = (err.name === 'TypeError' && /fetch/i.test(err.message))
+      ? 'Не удалось достучаться до сервера (проверь адрес редактора, интернет или CORS)'
+      : err.message;
+    st.textContent = `❌ Ошибка отправки: ${msg}`;
+    showToast(`Ошибка: ${msg}`, true);
+  } finally {
+    btn.disabled = false; btn.textContent = '🚀 На сервер';
+  }
+}
+
+// Init
+renderAll(true);
+window.addEventListener('keydown', (e)=>{
+  if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if(e.code==='Space'){ e.preventDefault(); togglePlay(); }
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); e.shiftKey?redo():undo(); }
+});
+</script>
+</body>
+</html>
