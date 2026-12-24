@@ -791,8 +791,9 @@ def generate_hooks(count: int, mode: str, theme: str, stop_patterns, check_stopw
                 for _hi, _h in enumerate(hooks):
                     if _hi not in bad and _h.get("hook_screen") and _h.get("highlight") and _h["hook_screen"].count(_h["highlight"]) == 1:
                         _lines = _bl.wrap_hook(_h["hook_screen"], _h["highlight"])
-                        if len(_lines) > 5:
-                            bad.setdefault(_hi, []).append(f"на экране слишком длинно ({len(_lines)} строк, нужно 4–5 строк)")
+                        limit = 5 if _reg < 2 else 6
+                        if len(_lines) > limit:
+                            bad.setdefault(_hi, []).append(f"на экране слишком длинно ({len(_lines)} строк, держи 4–5 строк)")
             except Exception:
                 pass
             if not bad:
@@ -1224,7 +1225,7 @@ def main():
             "paragraphs": [p.strip() for p in paras],
             "caption_path": str(cap_file),
         }
-        for opt in ("approved_id", "angle", "stream", "money_anchor", "critic_score", "critic_breakdown", "conflict", "concrete_anchor"):
+        for opt in ("approved_id", "angle", "cluster", "stream", "money_anchor", "critic_score", "critic_breakdown", "conflict", "concrete_anchor"):
             if opt in h:
                 row[opt] = h[opt]
         reels.append(row)
