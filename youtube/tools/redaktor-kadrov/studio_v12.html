@@ -344,7 +344,7 @@
   .tl-top-scroll::-webkit-scrollbar-thumb:hover { background: #ffc36d; }
   .tl-scroll {
     overflow-x: scroll; overflow-y: visible; position: relative;
-    padding: 6px 60px 14px 14px; background: #0c0f15; border-bottom: 1px solid var(--border);
+    padding: 2px 60px 10px 14px; background: #0c0f15; border-bottom: 1px solid var(--border);
     scrollbar-width: none; -ms-overflow-style: none;
   }
   .tl-scroll::-webkit-scrollbar { height: 0; display: none; }
@@ -1022,34 +1022,11 @@
   </div>
 </div>
 
-<div class="tl-toolbar">
-  <div class="row">
-    <span id="statInfo" style="color:#7ee787;font-weight:600">Кадры: 0/0</span>
-    <button class="btn btn-xs" onclick="selectSlide(0, {seekAudio:true, scrollTimeline:true})">⏮ S01</button>
-    <button class="btn btn-xs btn-blue" onclick="splitAtPlayhead()">✂ Разделить</button>
-    <button class="btn btn-xs" onclick="insertSlideAfterSelected()">➕ Слайд</button>
-    <button class="btn btn-xs btn-amber" onclick="applyAutoRhythmTransitions()" title="Хук = cut, смена актов = smoothleft, остальное = fade">⚡ Авто-ритм переходов</button>
-    <button class="btn btn-xs btn-danger" onclick="clearAllGraphics()" title="Очистить graphics: null на ВСЕХ слайдах">🚫 Убрать ВСЕ плашки</button>
-    <button class="btn btn-xs" onclick="autoFitToAudio()">📐 Подогнать под длину звука</button>
-    <button class="btn btn-xs btn-amber" onclick="restoreWhisperSeams()" title="Пересчитать длительности слайдов по меткам Whisper или пропорционально тексту под длину озвучки, сохранив все фото, видео, кропы и переходы">🧲 Вернуть стыки по Whisper (без сброса медиа)</button>
-
-  </div>
-  <div class="row">
-    <span class="field-lbl" title="Тяни правый край слайда: двигает только стык двух соседей (Shift = сдвинуть весь хвост)">Стык: CapCut (Shift=хвост) · Масштаб:</span>
-    <button class="btn btn-xs" onclick="changeZoom(-6)">−</button>
-    <input id="zoomSlider" type="range" min="12" max="100" value="32" oninput="setZoom(this.value)" style="width:100px">
-    <button class="btn btn-xs" onclick="changeZoom(6)">+</button>
-    <span id="zoomLabel" style="font-family:monospace;font-size:11px;width:48px">32 px/с</span>
-  </div>
-</div>
-
-<div class="tl-top-scroll" id="tlTopScroll" aria-label="Прокрутка таймлайна влево-вправо"><div id="tlTopScrollInner" style="height:1px"></div></div>
 <div class="tl-scroll" id="tlScroll">
   <div class="tl-canvas-wrap" id="tlWrap">
     <div class="playhead" id="playhead" style="transform:translateX(0px)"></div>
     <canvas id="rulerCanvas"></canvas>
 
-    <div class="track-label">🖼 Видеоряд (иконки на стыках = переходы как в CapCut · тяни правый край для подгонки стыка)</div>
     <div class="slides-track" id="slidesTrack"></div>
 
     <div class="wave-track" id="waveTrack" style="margin-top:2px">
@@ -1118,6 +1095,28 @@
       <button class="btn btn-xs btn-danger" id="delMusicBtn" onclick="removeMusic()" disabled>✕ Убрать</button>
       <audio id="musicAudioEl" preload="auto" loop style="display:none"></audio>
     </div>
+  </div>
+</div>
+
+<div class="tl-top-scroll" id="tlTopScroll" aria-label="Прокрутка таймлайна влево-вправо"><div id="tlTopScrollInner" style="height:1px"></div></div>
+<div class="tl-toolbar">
+  <div class="row">
+    <span id="statInfo" style="color:#7ee787;font-weight:600">Кадры: 0/0</span>
+    <button class="btn btn-xs" onclick="selectSlide(0, {seekAudio:true, scrollTimeline:true})">⏮ S01</button>
+    <button class="btn btn-xs btn-blue" onclick="splitAtPlayhead()">✂ Разделить</button>
+    <button class="btn btn-xs" onclick="insertSlideAfterSelected()">➕ Слайд</button>
+    <button class="btn btn-xs btn-amber" onclick="applyAutoRhythmTransitions()" title="Хук = cut, смена актов = smoothleft, остальное = fade">⚡ Авто-ритм переходов</button>
+    <button class="btn btn-xs btn-danger" onclick="clearAllGraphics()" title="Очистить graphics: null на ВСЕХ слайдах">🚫 Убрать ВСЕ плашки</button>
+    <button class="btn btn-xs" onclick="autoFitToAudio()">📐 Подогнать под длину звука</button>
+    <button class="btn btn-xs btn-amber" onclick="restoreWhisperSeams()" title="Пересчитать длительности слайдов по меткам Whisper или пропорционально тексту под длину озвучки, сохранив все фото, видео, кропы и переходы">🧲 Вернуть стыки по Whisper (без сброса медиа)</button>
+
+  </div>
+  <div class="row">
+    <span class="field-lbl" title="Тяни правый край слайда: двигает только стык двух соседей (Shift = сдвинуть весь хвост)">Стык: CapCut (Shift=хвост) · Масштаб:</span>
+    <button class="btn btn-xs" onclick="changeZoom(-6)">−</button>
+    <input id="zoomSlider" type="range" min="12" max="100" value="32" oninput="setZoom(this.value)" style="width:100px">
+    <button class="btn btn-xs" onclick="changeZoom(6)">+</button>
+    <span id="zoomLabel" style="font-family:monospace;font-size:11px;width:48px">32 px/с</span>
   </div>
 </div>
 
