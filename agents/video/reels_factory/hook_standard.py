@@ -106,6 +106,8 @@ def validate_hook_fields(item):
         errors.append("highlight: требуется одно вхождение вне начала хука")
     if not RULES["highlight_min_words"] <= len(hi.split()) <= RULES["highlight_max_words"]:
         errors.append("highlight: неверная длина")
+    if re.match(r"^но(?![а-яё])", hi, re.I):
+        errors.append("highlight: не начинай с союза «но»")
     if HIGHLIGHT_BANNED_RE.search(hi) or re.search(r"^[.,!?:;—\-«»\"'\s]|[.,!?:;—\-«»\"'\s]$", hi):
         errors.append("highlight: штамп или знаки по краям")
     err = validate_cta_screen(cta)

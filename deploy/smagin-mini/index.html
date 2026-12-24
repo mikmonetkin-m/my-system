@@ -507,6 +507,7 @@ function validateHookClient(hookText, hlText, ctaText){
     if (parts.length !== 2) return {ok:false, words, msg:'highlight должен встречаться в тексте ровно 1 раз'}
     if (h.startsWith(hl)) return {ok:false, words, msg:'highlight не должен быть в начале'}
     if (/^[.,!?:;—\-«»"'\s]|[.,!?:;—\-«»"'\s]$/.test(hl)) return {ok:false, words, msg:'Убери знаки препинания по краям highlight'}
+    if (/^но(?![а-яё])/i.test(hl)) return {ok:false, words, msg:'Не начинай highlight с союза «но»'}
     const hw = splitWords(hl).length
     if (hw < rules.highlight_min_words || hw > rules.highlight_max_words) return {ok:false, words, msg:'highlight: нужно 2–4 слова (сейчас ' + hw + ')'}
     if (new RegExp(rules.highlight_banned_regex, 'i').test(hl)) return {ok:false, words, msg:'Не подсвечивай штамп вроде «первые оплаты»'}
