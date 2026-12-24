@@ -1049,6 +1049,14 @@
     <div class="playhead" id="playhead" style="transform:translateX(0px)"></div>
     <canvas id="rulerCanvas"></canvas>
 
+    <div class="track-label">🖼 Видеоряд (иконки на стыках = переходы как в CapCut · тяни правый край для подгонки стыка)</div>
+    <div class="slides-track" id="slidesTrack"></div>
+
+    <div class="wave-track" id="waveTrack" style="margin-top:2px">
+      <canvas id="waveCanvas"></canvas>
+      <div class="wave-empty" id="waveEmpty">Перетащи .mp3/.wav сюда или нажми «🎙 Озвучка» сверху</div>
+      <div id="waveFlagsLayer" style="position:absolute;inset:0;pointer-events:none;z-index:5"></div>
+    </div>
     <div class="track-label" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:8px">
       <span>🎙 Звуковая волна <span id="audioFileNameLabel" style="color:#79c0ff;text-transform:none;margin-left:6px"></span></span>
       <span class="row" style="gap:4px">
@@ -1058,11 +1066,6 @@
         <button type="button" class="btn btn-xs btn-danger" onclick="addAudioFlagAt(currentTime)" title="Поставить флажок на красной линии (горячая клавиша M)">🚩 Флажок</button>
         <button type="button" class="btn btn-xs btn-blue" id="punchToggleBtn" onclick="togglePunchPanel()">🎙 Заменить кусок озвучки</button>
       </span>
-    </div>
-    <div class="wave-track" id="waveTrack">
-      <canvas id="waveCanvas"></canvas>
-      <div class="wave-empty" id="waveEmpty">Перетащи .mp3/.wav сюда или нажми «🎙 Озвучка» сверху</div>
-      <div id="waveFlagsLayer" style="position:absolute;inset:0;pointer-events:none;z-index:5"></div>
     </div>
     <div class="punch-panel" id="punchInPanel">
       <div class="punch-row">
@@ -1097,9 +1100,6 @@
       <div class="punch-status" id="punchStatus" role="status"></div>
       <audio id="punchPreviewEl" preload="auto" hidden></audio>
     </div>
-
-    <div class="track-label">🖼 Видеоряд (иконки на стыках = переходы как в CapCut · тяни правый край для подгонки стыка)</div>
-    <div class="slides-track" id="slidesTrack"></div>
 
     <div class="track-label" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:8px">
       <span>⚡ ЗВУКИ ПЕРЕХОДОВ (SFX) <span id="sfxCountLabel" style="color:#ffc36d;text-transform:none;margin-left:6px"></span></span>
