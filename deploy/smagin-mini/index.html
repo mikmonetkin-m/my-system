@@ -1,0 +1,829 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>Smagin Lab · Мобильный пульт</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#dfe6f0;color:#142339;font:15px/1.45 system-ui,sans-serif}main{max-width:500px;background:#eff3f9;margin:auto;min-height:100dvh;padding-bottom:24px}header,.line{display:flex;align-items:center;gap:12px}header{background:#15223c;color:white;padding:16px;font-weight:650;font-size:17px}header i{background:#5067ff;padding:5px 10px;border-radius:10px;font-weight:800}small{font-size:13px;font-weight:450;color:#637189}header small{color:#c1d1ee;margin-left:auto}article{padding:16px}h1{font-size:22px;margin:10px 0 12px;letter-spacing:-.4px}h2{font-size:17px;margin:6px 0}section,button{background:white;border:1px solid #dfe5ed;border-radius:15px;display:block;width:100%;margin-bottom:12px;padding:16px;text-align:left;overflow-wrap:anywhere}button{color:inherit;font:inherit;cursor:pointer}button:active{opacity:.7}.primary{background:#3156d3;text-align:center;color:white;padding:13px;font-weight:600;border:0;border-radius:11px;margin:14px 0 0}.line{justify-content:space-between}.alert{color:#b93843;background:#ffeff1}.ok{color:#087565;background:#e8f7ef}.ask{color:#99590b;background:#fff2da}.blue{color:#3652bf;background:#edf2ff}em{font-size:12px;display:inline-block;font-style:normal;padding:4px 8px;border-radius:7px;font-weight:650}p{margin:8px 0;color:#495c75}.back{background:none;color:#3156d3;border:0;font-weight:600;padding:0;width:auto}.track{background:#e8ecf3;border-radius:12px;margin:12px 0;height:9px;overflow:hidden}.track div{height:100%;background:#df8831}strong{font-size:24px}footer{font-size:12px;color:#596c84;margin:0 16px}.space{margin-top:24px}.row{margin-bottom:7px;padding:14px}.row b{display:block;margin-top:8px}.pair{display:flex;gap:6px;flex-wrap:wrap}.pair button{width:auto;padding:7px 10px;border-radius:10px;font-size:13px}.sel{background:#15223c;color:white}
+audio{display:block;width:100%;margin:12px 0}
+[hidden]{display:none}
+.listen{background:#3156d3;color:white;font-weight:650;text-align:center;padding:11px}
+textarea,input[type="text"],select{display:block;width:100%;margin:6px 0 10px;padding:9px 10px;font:inherit;color:inherit;background:white;border:1px solid #ccd5e2;border-radius:10px}
+textarea{resize:vertical}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.choices button{padding:10px 8px;flex:1 1 30%;text-align:center;margin:0;font-weight:650;font-size:13px}
+.choices .pause-btn{background:#fff2da;color:#99590b;border-color:#efd6a7}
+.choices .revise-btn{background:#edf2ff;color:#3652bf;border-color:#c9d6fb}
+button:disabled{opacity:.55;cursor:default}
+#audio-status:empty,#review-status:empty,#pilot-status:empty{display:none}
+.err-msg{color:#b93843;background:#ffeff1;padding:8px 10px;border-radius:9px;font-weight:600}
+.pilot-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.pilot-fields{margin-top:10px}
+.pilot-fields label{display:block;font-size:13px;font-weight:600;color:#41536b}
+.question-form button{margin:12px 0 5px}
+.history-heading{display:flex;align-items:center;justify-content:space-between;margin-top:12px;border-top:1px solid #dfe5ed;padding-top:10px}
+.history-heading button{margin:0}
+.exchange{background:#eff3f9;margin:8px 0;padding:12px;border-radius:12px}
+.exchange p{white-space:pre-wrap;overflow-wrap:anywhere}
+.exchange .question-text{font-weight:600;color:#15223c}
+.exchange ul{margin:6px 0 0;padding-left:22px;font-size:13px;color:#51627a}
+.note-box{background:#f7f9fc;border-left:3px solid #cbd6e6;padding:8px 10px;margin-top:10px;font-size:13px;white-space:pre-wrap;color:#41536b;border-radius:6px}
+
+.nav-tabs{display:flex;gap:8px;margin-bottom:14px}
+.nav-tabs button{flex:1;margin:0;padding:11px 12px;text-align:center;font-weight:650;border-radius:12px}
+.nav-tabs .sel{background:#15223c;color:white;border-color:#15223c}
+.hooks-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.stat-box{background:#eff3f9;border-radius:11px;padding:10px;text-align:center}
+.stat-box strong{font-size:20px;display:block;color:#15223c}
+.stat-box small{font-size:12px;color:#52647d}
+.hook-preview{background:#111622;color:#ffffff;padding:12px 14px;border-radius:12px;font-weight:750;font-size:15px;line-height:1.35;margin:8px 0 10px;overflow-wrap:anywhere}
+.hook-preview .hl{color:#FFD400}
+.word-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.approve-btn{background:#e8f7ef;color:#087565;border-color:#b8e6cf}
+.reject-btn{background:#ffeff1;color:#b93843;border-color:#f4c5cb}
+#hooks-gen-status:empty,#hooks-import-status:empty{display:none}
+#batch-build-status:empty{display:none}
+.batch-btns{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.batch-btns button{width:100%;padding:14px 16px;font-size:15px;font-weight:700;border-radius:12px;text-align:center}
+.batch-btn-hot{background:#15223c;color:#fff;border-color:#15223c}
+</style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<main><header><i>SL</i> Smagin Lab <small id="meta">Пульт</small></header><article id="view"></article><footer id="foot">Mission Control · мобильный пульт</footer></main>
+<script>
+const v=document.querySelector('#view'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+let disk={},tasks=[]
+const labels={blocked:'Заблокировано',failed:'Ошибка',review:'На проверке',doing:'В работе',done:'Готово',waiting:'Ожидание',paused:'Пауза',todo:'В очереди'}
+const badge=t=>'<em class="'+(['blocked','failed'].includes(t.status)?'alert':t.status==='done'?'ok':['review','waiting','paused'].includes(t.status)?'ask':'blue')+'">'+esc(labels[t.status]||t.status)+'</em>'
+function gauge(){return '<section><div class="line"><b>Диск Ubuntu</b><strong>'+disk.pct+'%</strong></div><div class="track"><div style="width:'+disk.pct+'%"></div></div><div class="line"><small>Занято '+disk.used+' из '+disk.total+' ГиБ</small><b>'+disk.free+' ГиБ свободно</b></div></section>'}
+let group=0
+let audioObjectUrl
+let detailGeneration = 0
+
+function releaseAudio() {
+    detailGeneration += 1
+    if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl)
+    audioObjectUrl = undefined
+}
+
+function genId() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function apiJson(endpoint, payload) {
+    const initData = window.Telegram?.WebApp?.initData || ''
+    const headers = {'Content-Type': 'application/json'}
+    const isArray = Array.isArray(payload)
+    if (isArray) headers['X-Telegram-Init-Data'] = initData
+    const response = await fetch('/api/' + endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(isArray ? payload : {...payload, initData}),
+        cache: 'no-store'
+    })
+    if (response.status === 403) throw Error('Открой пульт заново из Telegram.')
+    if (response.status === 404) throw Error('Задача не найдена в выгрузке пульта.')
+    if (response.status === 409) throw Error('Данные изменились. Обнови карточку.')
+    if (!response.ok) {
+        let errText = 'Координатор пока недоступен. Данные остались в форме.'
+        try {
+            const errBody = await response.json()
+            if (errBody?.error) errText = errBody.error
+        } catch {}
+        throw Error(errText)
+    }
+    return response.json()
+}
+
+async function reloadOverview(keepTaskId) {
+    const r = await fetch('/api/overview', {
+        method: 'POST', headers: {'Content-Type': 'text/plain'},
+        body: window.Telegram?.WebApp?.initData, cache: 'no-store'
+    })
+    if (!r.ok) return
+    const data = await r.json()
+    tasks = data.tasks
+    disk = data.disk
+    if (keepTaskId) {
+        const idx = tasks.findIndex(x => x.id === keepTaskId)
+        if (idx >= 0) {
+            const t = tasks[idx]
+            const hdr = document.querySelector('#task-header-card')
+            if (hdr) {
+                hdr.innerHTML = `${badge(t)}${t.project ? ' <small>· ' + esc(t.project) + '</small>' : ''}<h1>${esc(t.name)}</h1>
+                    <small>Ответственный · ${esc(t.owner || 'Не назначен')} · ID: ${esc(t.id)}</small>
+                    <p>${esc(t.next || 'Следующий шаг не указан')}</p>
+                    ${t.acceptance ? '<p><small><b>Критерий готовности:</b> ' + esc(t.acceptance) + '</small></p>' : ''}
+                    ${t.note ? '<div class="note-box">' + esc(t.note) + '</div>' : ''}`
+            }
+        }
+    }
+}
+
+const draftRequests = new Map()
+
+function mountPilotStages(task) {
+    const r0 = task.reels || {}
+    const section = document.createElement('section')
+    section.innerHTML = `<h2>Reels · Запуск ролей (zapusk.sh)</h2>
+      <small>Запуск через очередь /var/lib/pult-queue/questions.sqlite3 -> zapusk.sh.</small>
+      <div class="pilot-fields">
+        <label for="pilot-theme">Тема / боль аудитории *</label>
+        <textarea id="pilot-theme" rows="2" maxlength="500" placeholder="Обязательно для запуска…">${esc(r0.theme || '')}</textarea>
+        <div class="pilot-grid">
+          <div>
+            <label for="pilot-codeword">Кодовое слово *</label>
+            <input id="pilot-codeword" type="text" maxlength="80" placeholder="Напр. ПЕРВЫЙ" value="${esc(r0.codeword || '')}">
+          </div>
+          <div>
+            <label for="pilot-mode">Режим (служебн.)</label>
+            <select id="pilot-mode">
+              <option value="СМЫСЛЫ" ${(r0.mode || 'СМЫСЛЫ') === 'СМЫСЛЫ' ? 'selected' : ''}>СМЫСЛЫ</option>
+              <option value="ТЕХНИЧКА" ${r0.mode === 'ТЕХНИЧКА' ? 'selected' : ''}>ТЕХНИЧКА</option>
+            </select>
+          </div>
+        </div>
+        <div class="pilot-grid">
+          <div>
+            <label for="pilot-engine">Движок</label>
+            <select id="pilot-engine">
+              <option value="codex" selected>codex</option>
+              <option value="hermes">hermes</option>
+            </select>
+          </div>
+          <div>
+            <label for="pilot-count">Кол-во роликов</label>
+            <input id="pilot-count" type="text" maxlength="4" value="${esc(r0.count || 1)}">
+          </div>
+        </div>
+      </div>
+      <div class="choices">
+        <button type="button" class="revise-btn" data-stage="pilot_prodyuser">1. prodyuser</button>
+        <button type="button" class="revise-btn" data-stage="pilot_kontent">2. kontent</button>
+        <button type="button" class="listen" data-stage="pilot_kontrolyor">3. kontrolyor</button>
+      </div>
+      <p id="pilot-status" role="status"></p>
+      <div class="pilot-history"></div>`
+    v.append(section)
+
+    const status = section.querySelector('#pilot-status')
+    const box = section.querySelector('.pilot-history')
+    const themeInput = section.querySelector('#pilot-theme')
+    const codewordInput = section.querySelector('#pilot-codeword')
+    const modeSelect = section.querySelector('#pilot-mode')
+    const engineSelect = section.querySelector('#pilot-engine')
+    const countInput = section.querySelector('#pilot-count')
+    const stageButtons = [...section.querySelectorAll('button[data-stage]')]
+    const stageNames = {pilot_prodyuser: '1. prodyuser', pilot_kontent: '2. kontent', pilot_kontrolyor: '3. kontrolyor'}
+    const stateNames = {queued: 'В очереди', applying: 'Выполняется…', applied: 'Выполнено', failed: 'Ошибка'}
+    let timer
+    let gen = detailGeneration
+
+    function setPilotStatus(msg, isError) {
+        status.className = isError ? 'err-msg' : ''
+        status.textContent = msg
+    }
+
+    async function refreshPilot() {
+        clearTimeout(timer)
+        try {
+            const rows = (await apiJson('actions', {task: task.id})).filter(r => r.decision?.startsWith('pilot_'))
+            if (!section.isConnected || gen !== detailGeneration) return
+            const active = new Map()
+            for (const r of rows) {
+                if (['queued', 'applying', 'applied'].includes(r.state)) active.set(r.decision, r)
+            }
+            for (const btn of stageButtons) {
+                btn.disabled = active.has(btn.dataset.stage)
+            }
+            box.innerHTML = rows.length ? rows.map(r => {
+                let pMode = ''
+                try { if (r.params) pMode = JSON.parse(r.params).mode || '' } catch {}
+                return `<div class="exchange"><small>${esc(stageNames[r.decision] || r.decision)} · ${esc(stateNames[r.state] || r.state)}${r.engine ? ' · ' + esc(r.engine) : ''}${pMode ? ' · mode=' + esc(pMode) : ''}</small>
+                ${r.session_id ? '<small><br>session: ' + esc(r.session_id) + '</small>' : ''}
+                ${r.artifact_path ? '<small><br>артефакт: ' + esc(r.artifact_path) + '</small>' : ''}
+                ${r.detail ? '<p>' + esc(r.detail) + '</p>' : ''}</div>`
+            }).join('') : '<p><small>Стадии пилота ещё не запускались.</small></p>'
+            if (rows.some(r => ['queued', 'applying'].includes(r.state))) {
+                timer = setTimeout(() => { if (section.isConnected) refreshPilot() }, 3000)
+            } else if (rows.some(r => r.decision === 'pilot_kontrolyor' && r.state === 'applied')) {
+                await reloadOverview(task.id)
+            }
+        } catch (err) {
+            if (section.isConnected) box.textContent = err.message
+        }
+    }
+
+    for (const btn of stageButtons) {
+        btn.onclick = async () => {
+            const theme = themeInput.value.trim()
+            const codeword = codewordInput.value.trim()
+            if (!theme && !codeword) {
+                setPilotStatus('Нельзя запустить: не заполнена тема/боль аудитории и не указано кодовое слово.', true)
+                themeInput.focus()
+                return
+            }
+            if (!theme) {
+                setPilotStatus('Нельзя запустить: не заполнена тема/боль аудитории.', true)
+                themeInput.focus()
+                return
+            }
+            if (!codeword) {
+                setPilotStatus('Нельзя запустить: не указано кодовое слово.', true)
+                codewordInput.focus()
+                return
+            }
+            const decision = btn.dataset.stage
+            btn.disabled = true
+            setPilotStatus('Отправляю стадию в очередь…', false)
+            try {
+                const count = Math.max(1, parseInt(countInput.value, 10) || 1)
+                const res = await apiJson('review', {
+                    id: genId(),
+                    task: task.id,
+                    decision,
+                    comment: '',
+                    engine: engineSelect.value,
+                    theme,
+                    codeword,
+                    mode: modeSelect.value,
+                    count,
+                    product: r0.product || '',
+                })
+                setPilotStatus(res.deduplicated ? 'Эта стадия уже запущена или выполнена.' : 'Стадия поставлена в очередь координатора.', false)
+                await refreshPilot()
+            } catch (err) {
+                setPilotStatus(err.message || 'Не удалось запустить стадию.', true)
+                await refreshPilot()
+            }
+        }
+    }
+    refreshPilot()
+}
+
+function mountStatusActions(task) {
+    const section = document.createElement('section')
+    section.innerHTML = `<h2>Управление задачей</h2>
+      <form id="review-form">
+        <label for="comment">Комментарий</label>
+        <textarea id="comment" maxlength="2000" rows="3" placeholder="Комментарий для истории или причина возврата/паузы"></textarea>
+        <small>Можно продиктовать текст через микрофон клавиатуры Android.</small>
+        <div class="choices">
+          <button type="submit" class="listen" value="approve">Принять / Готово</button>
+          <button type="submit" class="revise-btn" value="revise">Вернуть в работу</button>
+          <button type="submit" class="pause-btn" value="pause">На паузу</button>
+        </div>
+        <p id="review-status" role="status"></p>
+      </form>
+      <div class="action-history"></div>`
+    v.append(section)
+
+    const form = section.querySelector('#review-form')
+    const comment = section.querySelector('#comment')
+    const status = section.querySelector('#review-status')
+    const historyBox = section.querySelector('.action-history')
+    const buttons = [...form.querySelectorAll('button')]
+    const decLabels = {approve: 'Принять / Готово', revise: 'Вернуть в работу', pause: 'На паузу', pilot_prodyuser: 'Пилот: prodyuser', pilot_kontent: 'Пилот: kontent', pilot_kontrolyor: 'Пилот: kontrolyor'}
+    const stateLabels = {queued: 'Ожидает координатора', applying: 'Обновляю Mission Control…', applied: 'Выполнено', failed: 'Ошибка'}
+    let timer
+    let gen = detailGeneration
+
+    async function refreshActions() {
+        clearTimeout(timer)
+        try {
+            const rows = await apiJson('actions', {task: task.id})
+            if (!section.isConnected || gen !== detailGeneration) return
+            historyBox.innerHTML = rows.length ? rows.slice(-3).map(r =>
+                `<div class="exchange"><small>${esc(decLabels[r.decision] || r.decision)} · ${esc(stateLabels[r.state] || r.state)}</small>
+                ${r.comment ? '<p>' + esc(r.comment) + '</p>' : ''}${r.detail ? '<small>' + esc(r.detail) + '</small>' : ''}</div>`
+            ).join('') : ''
+            if (rows.some(r => ['queued', 'applying'].includes(r.state))) {
+                timer = setTimeout(() => { if (section.isConnected) refreshActions() }, 2500)
+            } else if (rows.some(r => r.state === 'applied')) {
+                await reloadOverview(task.id)
+            }
+        } catch (err) {
+            if (section.isConnected) historyBox.textContent = err.message
+        }
+    }
+
+    form.onsubmit = async event => {
+        event.preventDefault()
+        const decision = event.submitter?.value
+        if (!decision) return
+        const text = comment.value.trim()
+        if (decision === 'revise' && !text) {
+            status.textContent = 'Напиши комментарий, что нужно доделать.'
+            comment.focus()
+            return
+        }
+        buttons.forEach(b => b.disabled = true)
+        status.textContent = 'Отправляю координатору…'
+        try {
+            const payload = {id: genId(), task: task.id, decision, comment: text}
+            if (task.audio?.sha256) payload.audio = task.audio.sha256
+            await apiJson('review', payload)
+            comment.value = ''
+            status.textContent = 'Заявка принята в очередь координатора.'
+            await refreshActions()
+        } catch (err) {
+            status.textContent = err.message || 'Не удалось отправить действие.'
+        } finally {
+            buttons.forEach(b => b.disabled = false)
+        }
+    }
+    refreshActions()
+}
+
+function mountQuestions(task) {
+    const section = document.createElement('section')
+    section.innerHTML = `<h2>Вопрос по задаче</h2>
+      <form class="question-form">
+        <label for="engine">Кому</label>
+        <select id="engine">
+          <option value="coordinator">Координатор выберет</option>
+          <option value="codex">Codex</option>
+          <option value="hermes">Hermes</option>
+        </select>
+        <label for="question">Твой вопрос</label>
+        <textarea id="question" required maxlength="1600" rows="3" placeholder="Спроси по состоянию задачи, файлам или логам…"></textarea>
+        <button type="submit" class="listen">Отправить вопрос</button>
+        <p id="question-error" role="status"></p>
+      </form>
+      <div class="history-heading"><h2>Переписка</h2><button class="back" type="button" id="refresh-questions">Обновить</button></div>
+      <div class="question-history" aria-live="polite"></div>`
+    v.append(section)
+    const form = section.querySelector('form')
+    const question = section.querySelector('#question')
+    const engine = section.querySelector('#engine')
+    const send = form.querySelector('button')
+    const status = section.querySelector('#question-error')
+    const history = section.querySelector('.question-history')
+    const statusLabels = {
+        queued: 'Ожидает передачи', checking: 'Координатор проверяет',
+        answered: 'Ответ получен', unconfirmed: 'Ответ не подтверждён'
+    }
+    let timer
+    let refreshVersion = 0
+
+    async function refresh() {
+        clearTimeout(timer)
+        const version = ++refreshVersion
+        try {
+            const rows = await apiJson('questions', {task: task.id})
+            if (!section.isConnected || version !== refreshVersion) return
+            history.innerHTML = rows.map(row => {
+                const recipients = {coordinator: 'Координатору', hermes: 'Hermes', codex: 'Codex'}
+                return `<div class="exchange"><small>${esc(recipients[row.engine] || row.engine)} · ${esc(statusLabels[row.state] || row.state)}</small>
+                    <p class="question-text">${esc(row.question)}</p>
+                    ${row.answer ? '<p class="answer">' + esc(row.answer) + '</p>' : ''}
+                    ${row.sources?.length ? '<ul>' + row.sources.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul>' : ''}</div>`
+            }).join('') || '<p>Здесь появятся вопросы и ответы по задаче.</p>'
+            if (rows.some(row => ['queued', 'checking'].includes(row.state))) {
+                timer = setTimeout(() => { if (section.isConnected) refresh() }, 5000)
+            }
+        } catch (error) {
+            if (section.isConnected && version === refreshVersion) history.textContent = error.message
+        }
+    }
+
+    section.querySelector('#refresh-questions').onclick = refresh
+    form.onsubmit = async event => {
+        event.preventDefault()
+        const text = question.value.trim()
+        if (!text) {
+            status.textContent = 'Напиши вопрос.'
+            question.focus()
+            return
+        }
+        send.disabled = true
+        question.readOnly = true
+        engine.disabled = true
+        status.textContent = 'Отправляю…'
+        const previous = draftRequests.get(task.id)
+        const id = previous?.text === text && previous?.engine === engine.value ? previous.id : genId()
+        draftRequests.set(task.id, {text, engine: engine.value, id})
+        try {
+            await apiJson('question', {id, task: task.id, engine: engine.value, question: text})
+            draftRequests.delete(task.id)
+            question.value = ''
+            status.textContent = 'Вопрос записан в очередь.'
+            await refresh()
+        } catch (error) {
+            status.textContent = error.message
+        } finally {
+            send.disabled = false
+            question.readOnly = false
+            engine.disabled = false
+        }
+    }
+    refresh()
+}
+
+function detail(index) {
+    releaseAudio()
+    const task = tasks[index]
+    if (!task) {
+        overview()
+        v.insertAdjacentHTML('afterbegin', '<p>Задача не найдена. Проверь список.</p>')
+        return
+    }
+
+    const material = task.audio
+        ? `<section><h2>Запись для проверки</h2><p>${esc(task.audio.label)}</p>
+           <button id="load-audio" class="listen">Слушать запись</button>
+           <audio id="player" controls preload="none" hidden></audio>
+           <p id="audio-status" role="status"></p></section>` : ''
+
+    v.innerHTML = `<button class="back" onclick="overview()">← Все задачи</button>
+        <section id="task-header-card">${badge(task)}${task.project ? ' <small>· ' + esc(task.project) + '</small>' : ''}<h1>${esc(task.name)}</h1>
+        <small>Ответственный · ${esc(task.owner || 'Не назначен')} · ID: ${esc(task.id)}</small>
+        <p>${esc(task.next || 'Следующий шаг не указан')}</p>
+        ${task.acceptance ? '<p><small><b>Критерий готовности:</b> ' + esc(task.acceptance) + '</small></p>' : ''}
+        ${task.note ? '<div class="note-box">' + esc(task.note) + '</div>' : ''}</section>${material}`
+    scrollTo(0, 0)
+
+    if (task.isPilot) mountPilotStages(task)
+    mountStatusActions(task)
+    mountQuestions(task)
+
+    if (!task.audio) return
+    const player = document.querySelector('#player')
+    const audioStatus = document.querySelector('#audio-status')
+    const load = document.querySelector('#load-audio')
+    const generation = detailGeneration
+    load.onclick = async () => {
+        load.disabled = true
+        audioStatus.textContent = 'Загружаю запись…'
+        try {
+            const response = await fetch('/api/audio', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({initData: window.Telegram?.WebApp?.initData, task: task.id, audio: task.audio.sha256}),
+                cache: 'no-store'
+            })
+            if (response.status === 403) throw Error('Открой пульт заново из Telegram.')
+            if (response.status === 409) throw Error('Файл изменился. Открой задачу заново.')
+            if (!response.ok) throw Error('Запись недоступна на сервере.')
+            const audio = await response.blob()
+            if (generation !== detailGeneration) return
+            audioObjectUrl = URL.createObjectURL(audio)
+            player.src = audioObjectUrl
+            player.hidden = false
+            load.hidden = true
+            audioStatus.textContent = ''
+            await player.play().catch(() => { if (!player.hidden) audioStatus.textContent = 'Нажми ▶ в плеере.' })
+        } catch (error) {
+            audioStatus.textContent = error.message || 'Не удалось загрузить запись.'
+            load.disabled = false
+        }
+    }
+}
+
+let hooksData = {stats:{approved_free_smysly:0,approved_free_technichka:0,approved_total_free:0,candidates_count:0,rejected_count:0},candidates:[],jobs:[],batch_jobs:[]}
+const batchBuild = {busy:false, message:'', error:false}
+let hooksPollTimer
+const hooksImport = {open:false, mode:'СМЫСЛЫ', text:'', busy:false, message:'', error:false}
+
+function topNav(active){
+    const c = hooksData?.stats?.candidates_count
+    const badgeTxt = c ? ' (' + c + ')' : ''
+    return '<div class="nav-tabs">'
+        + '<button type="button" class="' + (active === 'tasks' ? 'sel' : '') + '" onclick="overview()">Задачи</button>'
+        + '<button type="button" class="' + (active === 'hooks' ? 'sel' : '') + '" onclick="hooksView()">Хуки' + badgeTxt + '</button>'
+        + '</div>'
+}
+
+function splitWords(txt){
+    const t = String(txt || '').trim()
+    return t ? t.split(/\s+/) : []
+}
+
+function hookRules(){ return hooksData.rules }
+function validateHookClient(hookText, hlText, ctaText){
+    const rules = hookRules()
+    if (!rules) return {ok:false, words:0, msg:'Мастер-стандарт недоступен; обнови Пульт'}
+    const h = String(hookText || '').trim()
+    const hl = String(hlText || '').trim()
+    const cta = String(ctaText || rules.default_cta).trim()
+    const words = splitWords(h).length
+    if (words < rules.hook_min_words || words > rules.hook_max_words) return {ok:false, words, msg:'Нужно ' + rules.hook_min_words + '–' + rules.hook_max_words + ' слов, цель ' + rules.hook_target_min + '–' + rules.hook_target_max + ' (сейчас ' + words + ')'}
+    if (!hl) return {ok:false, words, msg:'Укажи highlight (2–4 слова)'}
+    const parts = h.split(hl)
+    if (parts.length !== 2) return {ok:false, words, msg:'highlight должен встречаться в тексте ровно 1 раз'}
+    if (h.startsWith(hl)) return {ok:false, words, msg:'highlight не должен быть в начале'}
+    if (/^[.,!?:;—\-«»"'\s]|[.,!?:;—\-«»"'\s]$/.test(hl)) return {ok:false, words, msg:'Убери знаки препинания по краям highlight'}
+    const hw = splitWords(hl).length
+    if (hw < rules.highlight_min_words || hw > rules.highlight_max_words) return {ok:false, words, msg:'highlight: нужно 2–4 слова (сейчас ' + hw + ')'}
+    if (new RegExp(rules.highlight_banned_regex, 'i').test(hl)) return {ok:false, words, msg:'Не подсвечивай штамп вроде «первые оплаты»'}
+    const cw = splitWords(cta).length
+    if (!cta || cw > rules.cta_max_words || !cta.toLowerCase().includes(rules.cta_required_phrase) || /[«»"']|пиши|напиши|кодов|коммент|первый|\.pdf/i.test(cta)) return {ok:false, words, msg:'cta_screen: до ' + rules.cta_max_words + ' слов с «' + rules.cta_required_phrase + '», без кавычек/кодовых слов'}
+    if (!new RegExp(rules.online_anchor_regex.replaceAll('\\b', ''), 'i').test(h)) return {ok:false, words, msg:'Добавь онлайн-якорь по мастер-стандарту'}
+    return {ok:true, words, msg:'OK · ' + rules.hook_min_words + '–' + rules.hook_max_words + ' слов'}
+}
+
+function renderHookPreview(hookText, hlText){
+    const h = String(hookText || '').trim()
+    const hl = String(hlText || '').trim()
+    if (!h) return '<span style="color:#8b9bb4">Пустой текст хука…</span>'
+    if (hl && h.split(hl).length === 2){
+        const idx = h.indexOf(hl)
+        return esc(h.slice(0, idx)) + '<span class="hl">' + esc(hl) + '</span>' + esc(h.slice(idx + hl.length))
+    }
+    return esc(h)
+}
+
+async function fetchHooksApi(){
+    const initData = window.Telegram?.WebApp?.initData || ''
+    const r = await fetch('/api/hooks', {
+        method: 'GET',
+        headers: {'X-Telegram-Init-Data': initData},
+        cache: 'no-store'
+    })
+    if (r.status === 403) throw Error('Открой пульт заново из Telegram.')
+    if (!r.ok) throw Error('Не удалось загрузить хуки (' + r.status + ')')
+    return r.json()
+}
+
+function renderHooksContent(){
+    const s = hooksData.stats || {}
+    const cands = hooksData.candidates || []
+    const bJobs = hooksData.batch_jobs || []
+    const lastJob = bJobs[0]
+    const jobStateMap = {queued:['blue','В очереди'], running:['blue','Собирается…'], done:['ok','Готово'], failed:['alert','Ошибка']}
+    const jobHtml = lastJob ? (() => {
+        const st = jobStateMap[lastJob.state] || ['blue', lastJob.state]
+        return '<div class="note-box" style="margin-top:10px">'
+            + '<div class="line"><em class="' + st[0] + '">' + esc(st[1]) + '</em><small>' + esc(lastJob.label) + '</small></div>'
+            + '<div style="margin-top:6px">' + esc(lastJob.detail || '') + '</div>'
+            + '</div>'
+    })() : ''
+
+    const cardsHtml = cands.length ? cands.map(c => {
+        const hTxt = c.hook_screen || c.hook || ''
+        const ctaTxt = c.cta_screen || hookRules().default_cta
+        const val = validateHookClient(hTxt, c.highlight, ctaTxt)
+        const wcClass = (val.words >= hookRules().hook_min_words && val.words <= hookRules().hook_max_words) ? 'ok' : 'alert'
+        return `<section class="hook-card" data-id="${esc(c.id)}">
+          <div class="line">
+            <em class="blue">${esc(c.mode || 'СМЫСЛЫ')}${c.stream ? ' · ' + esc(c.stream) : ''}</em>
+            <small>#${esc(c.id)}</small>
+          </div>
+          <div class="word-meta" style="margin-top:10px">
+            <small>hook_screen (${hookRules().hook_min_words}–${hookRules().hook_max_words} слов, цель ${hookRules().hook_target_min}–${hookRules().hook_target_max})</small>
+            <em class="${wcClass} word-badge">${val.words} сл.</em>
+          </div>
+          <textarea class="hook-text" rows="3">${esc(hTxt)}</textarea>
+          <small>Highlight (2–4 слова контраста/боли, #FFD400)</small>
+          <input class="hook-hl" type="text" value="${esc(c.highlight)}">
+          <small>cta_screen (до ${hookRules().cta_max_words} слов с «${esc(hookRules().cta_required_phrase)}»)</small>
+          <input class="hook-cta" type="text" value="${esc(ctaTxt)}">
+          <div class="hook-preview">${renderHookPreview(hTxt, c.highlight)}</div>
+          <small class="hook-val-msg">${esc(val.msg)}</small>
+          <div class="choices">
+            <button type="button" class="approve-btn">✅ В базу</button>
+            <button type="button" class="reject-btn">❌ В брак</button>
+          </div>
+        </section>`
+    }).join('') : '<section><p>Очередь кандидатов пуста.</p></section>'
+
+    v.innerHTML = topNav('hooks')
+        + '<section><h2>Золотой фонд и очередь</h2>'
+        + '<div class="hooks-stats">'
+        + '<div class="stat-box"><strong>' + esc(s.approved_free_smysly ?? 0) + '</strong><small>СМЫСЛЫ своб.</small></div>'
+        + '<div class="stat-box"><strong>' + esc(s.approved_free_technichka ?? 0) + '</strong><small>ТЕХНИЧКА своб.</small></div>'
+        + '<div class="stat-box"><strong>' + esc(s.candidates_count ?? 0) + '</strong><small>На проверке</small></div>'
+        + '</div>'
+        + '<div class="choices" style="margin-top:12px">'
+        + '<button type="button" id="btn-hooks-import" aria-controls="hooks-import-form" aria-expanded="' + hooksImport.open + '">📥 Импорт JSON</button>'
+        + '</div>'
+        + '<form id="hooks-import-form"' + (hooksImport.open ? '' : ' hidden') + '>'
+        + '<label for="hooks-import-mode"><small>Режим по умолчанию (если не указан в JSON)</small></label>'
+        + '<select id="hooks-import-mode"><option value="СМЫСЛЫ">СМЫСЛЫ</option><option value="ТЕХНИЧКА">ТЕХНИЧКА</option></select>'
+        + '<label for="hooks-import-json"><small>Вставь JSON-массив с полями hook_screen, highlight, cta_screen (опц. mode)</small></label>'
+        + '<textarea id="hooks-import-json" rows="5" spellcheck="false" placeholder="[{\"mode\":\"СМЫСЛЫ\",\"hook_screen\":\"...\",\"highlight\":\"...\",\"cta_screen\":\"Как это устроено — в описании\"}]"></textarea>'
+        + '<button type="submit" class="revise-btn">Загрузить в очередь</button>'
+        + '</form>'
+        + '<p id="hooks-import-status" role="status" class="' + (hooksImport.error ? 'err-msg' : 'note-box') + '">' + esc(hooksImport.message) + '</p>'
+        + '</section>'
+        + '<section id="batch-build-box"><h2>Сборка и отправка в Публикатор</h2>'
+        + '<div class="batch-btns">'
+        + '<button type="button" class="batch-run-btn" data-preset="smysly_7">🎬 Собрать 7 СМЫСЛЫ</button>'
+        + '<button type="button" class="batch-run-btn" data-preset="technichka_7">🎬 Собрать 7 ТЕХНИЧКА</button>'
+        + '<button type="button" class="batch-run-btn batch-btn-hot" data-preset="mix_15">🔥 Собрать 15 (10+5)</button>'
+        + '</div>'
+        + '<p id="batch-build-status" role="status" class="' + (batchBuild.error ? 'err-msg' : 'note-box') + '">' + esc(batchBuild.message) + '</p>'
+        + jobHtml
+        + '</section>'
+        + '<div id="hooks-list">' + cardsHtml + '</div>'
+
+    const importToggle = v.querySelector('#btn-hooks-import')
+    const importForm = v.querySelector('#hooks-import-form')
+    const importText = v.querySelector('#hooks-import-json')
+    const importStatus = v.querySelector('#hooks-import-status')
+    const importSubmit = importForm.querySelector('button')
+    importText.value = hooksImport.text
+    importText.disabled = importSubmit.disabled = hooksImport.busy
+    importText.oninput = () => { hooksImport.text = importText.value }
+    importToggle.onclick = () => {
+        hooksImport.open = !hooksImport.open
+        importForm.hidden = !hooksImport.open
+        importToggle.setAttribute('aria-expanded', String(hooksImport.open))
+        if (hooksImport.open) importText.focus()
+    }
+    function setImportStatus(message, error = false) {
+        Object.assign(hooksImport, {message, error})
+        importStatus.textContent = message
+        importStatus.className = error ? 'err-msg' : 'note-box'
+    }
+    const importMode = v.querySelector('#hooks-import-mode')
+    importMode.value = hooksImport.mode || 'СМЫСЛЫ'
+    importMode.onchange = () => { hooksImport.mode = importMode.value }
+    importForm.onsubmit = async event => {
+        event.preventDefault()
+        if (hooksImport.busy) return
+        let parsed
+        try {
+            parsed = JSON.parse(importText.value)
+        } catch {
+            setImportStatus('Вставь корректный JSON-массив.', true)
+            return
+        }
+        const items = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.items) ? parsed.items : parsed?.hooks)
+        if (!Array.isArray(items) || !items.length) {
+            setImportStatus('Вставь непустой JSON-массив кандидатов.', true)
+            return
+        }
+        const gen = detailGeneration
+        hooksImport.busy = importText.disabled = importSubmit.disabled = importMode.disabled = true
+        setImportStatus('Загружаю кандидатов…')
+        try {
+            const res = await apiJson('hooks/import', {mode: importMode.value, items})
+            const message = 'Добавлено: ' + res.added + ', пропущено: ' + res.skipped
+            if (res.added) Object.assign(hooksImport, {text:'', open:false})
+            if (res.stats && Array.isArray(res.candidates)) hooksData = res
+            setImportStatus(message)
+        } catch (err) {
+            setImportStatus(err.message || 'Ошибка импорта.', true)
+        } finally {
+            hooksImport.busy = false
+            if (gen === detailGeneration) renderHooksContent()
+        }
+    }
+
+    for (const card of v.querySelectorAll('.hook-card')) {
+        const cid = Number(card.dataset.id)
+        const ta = card.querySelector('.hook-text')
+        const hl = card.querySelector('.hook-hl')
+        const cta = card.querySelector('.hook-cta')
+        const badgeEl = card.querySelector('.word-badge')
+        const preview = card.querySelector('.hook-preview')
+        const msgEl = card.querySelector('.hook-val-msg')
+        const btnOk = card.querySelector('.approve-btn')
+        const btnNo = card.querySelector('.reject-btn')
+
+        function syncCard(){
+            const val = validateHookClient(ta.value, hl.value, cta.value)
+            badgeEl.className = ((val.words >= hookRules().hook_min_words && val.words <= hookRules().hook_max_words) ? 'ok' : 'alert') + ' word-badge'
+            badgeEl.textContent = val.words + ' сл.'
+            preview.innerHTML = renderHookPreview(ta.value, hl.value)
+            msgEl.textContent = val.msg
+            msgEl.style.color = val.ok ? '#087565' : '#b93843'
+            btnOk.disabled = !val.ok
+        }
+        syncCard()
+        ta.oninput = syncCard
+        hl.oninput = syncCard
+        cta.oninput = syncCard
+
+        btnOk.onclick = async () => {
+            btnOk.disabled = true; btnNo.disabled = true
+            msgEl.textContent = 'Сохраняю в базу…'
+            try {
+                hooksData = await apiJson('hooks/approve', {id: cid, hook_screen: ta.value, hook: ta.value, highlight: hl.value, cta_screen: cta.value})
+                renderHooksContent()
+            } catch (err) {
+                msgEl.style.color = '#b93843'
+                msgEl.textContent = err.message || 'Ошибка сохранения.'
+                btnOk.disabled = false; btnNo.disabled = false
+            }
+        }
+        btnNo.onclick = async () => {
+            btnOk.disabled = true; btnNo.disabled = true
+            msgEl.textContent = 'Переношу в брак…'
+            try {
+                hooksData = await apiJson('hooks/reject', {id: cid, hook: ta.value, highlight: hl.value})
+                renderHooksContent()
+            } catch (err) {
+                msgEl.style.color = '#b93843'
+                msgEl.textContent = err.message || 'Ошибка переноса.'
+                btnOk.disabled = false; btnNo.disabled = false
+            }
+        }
+    }
+
+    const batchBtns = v.querySelectorAll('.batch-run-btn')
+    const batchStatusEl = v.querySelector('#batch-build-status')
+    function setBatchStatus(message, error = false) {
+        Object.assign(batchBuild, {message, error})
+        batchStatusEl.textContent = message
+        batchStatusEl.className = error ? 'err-msg' : 'note-box'
+    }
+    for (const btn of batchBtns) {
+        btn.disabled = batchBuild.busy
+        btn.onclick = async () => {
+            if (batchBuild.busy) return
+            const preset = btn.dataset.preset
+            const gen = detailGeneration
+            batchBuild.busy = true
+            batchBtns.forEach(b => { b.disabled = true })
+            setBatchStatus('Проверяю хуки и ставлю задачу…')
+            try {
+                const res = await apiJson('hooks/build-batch', {preset})
+                if (res.stats && Array.isArray(res.candidates)) hooksData = res
+                setBatchStatus('Задача поставлена в очередь (' + (res.job?.label || preset) + '). Итог придёт в Telegram.')
+            } catch (err) {
+                setBatchStatus(err.message || 'Не удалось запустить сборку.', true)
+            } finally {
+                batchBuild.busy = false
+                if (gen === detailGeneration) renderHooksContent()
+            }
+        }
+    }
+
+    clearTimeout(hooksPollTimer)
+    if ((hooksData.batch_jobs || []).some(j => j.state === 'queued' || j.state === 'running')) {
+        const gen = detailGeneration
+        hooksPollTimer = setTimeout(async () => {
+            try {
+                const updated = await fetchHooksApi()
+                if (gen !== detailGeneration || !v.querySelector('#batch-build-box')) return
+                hooksData = updated
+                renderHooksContent()
+            } catch {}
+        }, 5000)
+    }
+}
+
+async function hooksView(){
+    releaseAudio()
+    clearTimeout(hooksPollTimer)
+    const gen = detailGeneration
+    v.innerHTML = topNav('hooks') + '<section>Загружаю хуки…</section>'
+    scrollTo(0, 0)
+    try {
+        const updated = await fetchHooksApi()
+        if (gen !== detailGeneration) return
+        hooksData = updated
+        renderHooksContent()
+    } catch (err) {
+        if (gen !== detailGeneration) return
+        v.innerHTML = topNav('hooks') + '<section class="err-msg">' + esc(err.message || 'Ошибка загрузки хуков.') + '</section>'
+    }
+}
+
+function overview(g=group){
+    releaseAudio();clearTimeout(hooksPollTimer);group=g;
+    const filters = [
+        {label: 'Все', fn: t => t.status !== 'done'},
+        {label: 'На проверке', fn: t => t.status === 'review'},
+        {label: 'В работе', fn: t => t.status === 'doing'},
+        {label: 'Проблемы', fn: t => ['failed', 'blocked'].includes(t.status)},
+        {label: 'Готово', fn: t => t.status === 'done'}
+    ]
+    const counts = filters.map(f => tasks.filter(f.fn).length)
+    v.innerHTML = topNav('tasks') + gauge()
+        + '<h1>Задачи</h1>'
+        + '<p><small>Открытых: ' + counts[0] + ' · Завершённые (' + counts[4] + ') убраны во вкладку «Готово»</small></p>'
+        + '<div class="pair">' + filters.map((f, i) =>
+            '<button class="' + (g === i ? 'sel' : '') + '" onclick="overview(' + i + ')">'
+            + f.label + ' (' + counts[i] + ')</button>'
+        ).join('') + '</div><div id="list"></div>'
+    const match = filters[g]?.fn || filters[0].fn
+    document.querySelector('#list').innerHTML = tasks.map((t, i) =>
+        match(t) ? '<button class="row" onclick="detail(' + i + ')"><div class="line">' + badge(t) + '<small>' + esc(t.project || t.owner) + '</small></div><b>' + esc(t.name) + ' ›</b></button>' : ''
+    ).join('') || '<section>Здесь пока нет задач</section>'
+    scrollTo(0, 0)
+}
+
+async function start(){
+    const tg=window.Telegram?.WebApp
+    try{
+        if(!tg?.initData)throw Error()
+        tg.ready();tg.expand()
+        const r=await fetch('/api/overview',{method:'POST',headers:{'Content-Type':'text/plain'},body:tg.initData,cache:'no-store'})
+        if(!r.ok)throw Error()
+        const data=await r.json();tasks=data.tasks;disk=data.disk
+        const sp=new URLSearchParams(location.search)
+        const id=sp.get('task')
+        const tab=sp.get('tab')
+        if(tab==='hooks')hooksView();else {
+            const initialHooksData = hooksData
+            fetchHooksApi().then(data => {
+                if (hooksData !== initialHooksData || v.querySelector('#hooks-list')) return
+                hooksData = data
+                const btn = v.querySelectorAll('.nav-tabs button')[1]
+                if (btn && hooksData.stats?.candidates_count) btn.textContent = 'Хуки (' + hooksData.stats.candidates_count + ')'
+            }).catch(()=>{})
+            if(id)detail(tasks.findIndex(t=>t.id===id));else overview()
+        }
+    }catch{
+        v.innerHTML='<section>Не удалось получить данные. Открой пульт заново через кнопку в личном чате с ботом.</section>'
+    }
+}
+start()
+</script></html>

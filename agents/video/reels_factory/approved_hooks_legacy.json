@@ -1,0 +1,245 @@
+[
+  {
+    "id": 35,
+    "mode": "СМЫСЛЫ",
+    "hook": "Если не хочется тащить личную жизнь в соцсети — и не надо. Обезличенный блог продаёт мини-продукты не хуже авторского.",
+    "highlight": "Обезличенный блог",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 51,
+    "mode": "СМЫСЛЫ",
+    "hook": "Ты даёшь знакомым советы за спасибо. А кто-то продаёт такие ответы по 900 рублей.",
+    "highlight": "по 900 рублей",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 52,
+    "mode": "СМЫСЛЫ",
+    "hook": "В блоге ноль подписчиков и 30 просмотров. Этого хватает для первой продажи — смотри как.",
+    "highlight": "для первой продажи",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 53,
+    "mode": "СМЫСЛЫ",
+    "hook": "Не нужно снимать себя для блога. Гайд на 5 страниц покупают и без камеры.",
+    "highlight": "и без камеры",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 54,
+    "mode": "СМЫСЛЫ",
+    "hook": "Не пытайся впихнуть весь опыт в один продукт. Первый гайд решает ровно 1 задачу.",
+    "highlight": "ровно 1 задачу",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 55,
+    "mode": "СМЫСЛЫ",
+    "hook": "Не трать недели на продукт вслепую. Спрос проверяется за 15 минут ещё до старта.",
+    "highlight": "за 15 минут",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 56,
+    "mode": "СМЫСЛЫ",
+    "hook": "Советы просто так люди пропускают мимо ушей. Тот же план за 700 рублей внедряют сразу.",
+    "highlight": "за 700 рублей",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 57,
+    "mode": "СМЫСЛЫ",
+    "hook": "Для продажи файла за 800 рублей не нужны долгие прогревы. Хватает одного точного ролика.",
+    "highlight": "не нужны долгие прогревы",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 58,
+    "mode": "СМЫСЛЫ",
+    "hook": "Услугу ты продаёшь один раз за час работы. Готовый гайд покупают даже ночью.",
+    "highlight": "покупают даже ночью",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 59,
+    "mode": "СМЫСЛЫ",
+    "hook": "Ты уже разобрался со сложным ремонтом или документами для себя. Другие отдадут 900 рублей за готовый план.",
+    "highlight": "отдадут 900 рублей",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 60,
+    "mode": "СМЫСЛЫ",
+    "hook": "Покупатель не смотрит на число твоих подписчиков. Он берёт файл, который быстрее решает задачу.",
+    "highlight": "быстрее решает задачу",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 61,
+    "mode": "СМЫСЛЫ",
+    "hook": "Ежедневные посты ради охватов денег не приносят. Один полезный гайд превращает зрителей в покупателей.",
+    "highlight": "в покупателей",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 62,
+    "mode": "СМЫСЛЫ",
+    "hook": "Люди покупают не скучную теорию, а короткую шпаргалку. Её открывают прямо перед важным шагом.",
+    "highlight": "короткую шпаргалку",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 63,
+    "mode": "СМЫСЛЫ",
+    "hook": "Свой опыт не обязательно продавать через личные созвоны. Упакуй ответы в файл за 800 рублей.",
+    "highlight": "в файл за 800 рублей",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 64,
+    "mode": "СМЫСЛЫ",
+    "hook": "Крупную покупку человек обдумывает неделями. Полезную инструкцию за 600 рублей берут сразу без сомнений.",
+    "highlight": "берут сразу без сомнений",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 65,
+    "mode": "СМЫСЛЫ",
+    "hook": "Тебе не нужен сайт и сложная воронка продаж. Первый гайд продаётся прямо через переписку.",
+    "highlight": "прямо через переписку",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 66,
+    "mode": "СМЫСЛЫ",
+    "hook": "Личные консультации привязаны к твоему графику. Пошаговый файл за 800 рублей продаётся на автомате.",
+    "highlight": "продаётся на автомате",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 67,
+    "mode": "СМЫСЛЫ",
+    "hook": "Свой переезд или ремонт ты уже прошёл на практике. Упакуй опыт в чек-лист.",
+    "highlight": "опыт в чек-лист",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 68,
+    "mode": "СМЫСЛЫ",
+    "hook": "Почасовая работа привязана к твоему личному времени. Пошаговая инструкция приносит деньги без твоего участия.",
+    "highlight": "без твоего участия",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 69,
+    "mode": "СМЫСЛЫ",
+    "hook": "Сложные воронки строят месяцами. Простой файл за 750 рублей продаётся напрямую без лишних схем.",
+    "highlight": "продаётся напрямую",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 70,
+    "mode": "СМЫСЛЫ",
+    "hook": "Свои расходы ты уже привёл в порядок. Такую готовую таблицу покупают за 700 рублей.",
+    "highlight": "покупают за 700 рублей",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 71,
+    "mode": "СМЫСЛЫ",
+    "hook": "Знакомый просит повторить совет. В этой просьбе спрятана идея гайда за 900 ₽, разберём пример.",
+    "highlight": "идея гайда",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 72,
+    "mode": "СМЫСЛЫ",
+    "hook": "Ты не считаешь себя экспертом в своей теме. Но люди готовы платить за твои знания.",
+    "highlight": "платить за твои знания",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 73,
+    "mode": "СМЫСЛЫ",
+    "hook": "Для первых продаж не нужны тысячи подписчиков. Покупатели приходят уже с пяти рилсов по правильной схеме.",
+    "highlight": "с пяти рилсов",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 74,
+    "mode": "СМЫСЛЫ",
+    "hook": "Для старта не нужен долгий запуск на месяцы. Первые продажи приходят уже через неделю.",
+    "highlight": "уже через неделю",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 75,
+    "mode": "СМЫСЛЫ",
+    "hook": "Люди каждый день ищут решение своей проблемы. Ты зарабатываешь на этом, упаковав ответ в простой файл.",
+    "highlight": "в простой файл",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  },
+  {
+    "id": 76,
+    "mode": "СМЫСЛЫ",
+    "hook": "Не нужно превращать свою жизнь в ежедневные сторис. Один понятный гайд продаётся в блоге без твоего лица.",
+    "highlight": "без твоего лица",
+    "used": false,
+    "legacy": true,
+    "legacy_reason": "old_11_15_words_standard_archived_2026_12_24"
+  }
+]
