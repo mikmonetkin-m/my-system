@@ -330,10 +330,24 @@
     padding: 7px 14px; display: flex; align-items: center; justify-content: space-between;
     gap: 8px; flex-wrap: wrap;
   }
+  .tl-top-scroll {
+    overflow-x: scroll; overflow-y: hidden; height: 16px;
+    padding: 0 60px 0 14px; background: #10151f;
+    border-top: 1px solid #1f2838; border-bottom: 1px solid #1f2838;
+    scrollbar-color: #526888 #10151f; scrollbar-width: auto;
+  }
+  .tl-top-scroll::-webkit-scrollbar { height: 12px; }
+  .tl-top-scroll::-webkit-scrollbar-track { background: #10151f; }
+  .tl-top-scroll::-webkit-scrollbar-thumb {
+    background: #526888; border-radius: 6px; border: 2px solid #10151f;
+  }
+  .tl-top-scroll::-webkit-scrollbar-thumb:hover { background: #ffc36d; }
   .tl-scroll {
     overflow-x: scroll; overflow-y: visible; position: relative;
-    padding: 6px 60px 16px 14px; background: #0c0f15; border-bottom: 1px solid var(--border);
+    padding: 6px 60px 14px 14px; background: #0c0f15; border-bottom: 1px solid var(--border);
+    scrollbar-width: none; -ms-overflow-style: none;
   }
+  .tl-scroll::-webkit-scrollbar { height: 0; display: none; }
   .tl-canvas-wrap { position: relative; min-width: 100%; }
   .playhead {
     position: absolute; top: 0; bottom: 0; width: 2px; background: #ff4d4f; z-index: 25; pointer-events: none;
@@ -1029,6 +1043,7 @@
   </div>
 </div>
 
+<div class="tl-top-scroll" id="tlTopScroll" aria-label="Прокрутка таймлайна влево-вправо"><div id="tlTopScrollInner" style="height:1px"></div></div>
 <div class="tl-scroll" id="tlScroll">
   <div class="tl-canvas-wrap" id="tlWrap">
     <div class="playhead" id="playhead" style="transform:translateX(0px)"></div>
@@ -3897,6 +3912,7 @@ function trIcon(tr) {
 function renderTimeline() {
   const tot = getTotalDuration(), wPx = Math.max(tlScroll.clientWidth-30, Math.ceil(tot*pxPerSec)+140);
   document.getElementById('tlWrap').style.width = wPx + 'px';
+  const _tsi = document.getElementById('tlTopScrollInner'); if (_tsi) _tsi.style.width = wPx + 'px';
   drawRuler(tot, wPx); drawWaveform(tot, wPx);
 
   const sched = computeSchedule(), st = document.getElementById('slidesTrack');
@@ -6735,6 +6751,26 @@ window.addEventListener('keydown', (e) => {
     addAudioFlagAt(currentTime);
   }
 });
+
+// ---- Top timeline horizontal scrollbar sync ----
+(() => {
+  const topEl = document.getElementById('tlTopScroll');
+  const botEl = document.getElementById('tlScroll');
+  if (!topEl || !botEl) return;
+  let syncing = false;
+  topEl.addEventListener('scroll', () => {
+    if (syncing) return;
+    syncing = true;
+    botEl.scrollLeft = topEl.scrollLeft;
+    requestAnimationFrame(() => { syncing = false; });
+  });
+  botEl.addEventListener('scroll', () => {
+    if (syncing) return;
+    syncing = true;
+    topEl.scrollLeft = botEl.scrollLeft;
+    requestAnimationFrame(() => { syncing = false; });
+  });
+})();
 </script>
 <div id="audioFlagPopover" role="dialog" aria-label="Метка косяка озвучки">
   <div class="row" style="justify-content:space-between">
