@@ -514,6 +514,7 @@ function validateHookClient(hookText, hlText, ctaText){
     if (!cta || cw > rules.cta_max_words || !cta.toLowerCase().includes(rules.cta_required_phrase) || /[«»"']|пиши|напиши|кодов|коммент|первый|\.pdf/i.test(cta)) return {ok:false, words, msg:'cta_screen: до ' + rules.cta_max_words + ' слов с «' + rules.cta_required_phrase + '», без кавычек/кодовых слов'}
     if (rules.asterisk_banned_regex && new RegExp(rules.asterisk_banned_regex).test(h)) return {ok:false, words, msg:'Звёздочки (*) в хуке запрещены'}
     if (rules.cluster_context_regex && !new RegExp(rules.cluster_context_regex, 'i').test(h)) return {ok:false, words, msg:'Укажи предмет по одному из 4 кластеров (своё дело, клиенты, блог без лица, старт)'}
+    if (rules.forbidden_regex && new RegExp(rules.forbidden_regex, 'i').test(h)) return {ok:false, words, msg:'Убери запрещённый сленг или ИИ-штамп'}
     return {ok:true, words, msg:'OK · ' + rules.hook_min_words + '–' + rules.hook_max_words + ' слов'}
 }
 
