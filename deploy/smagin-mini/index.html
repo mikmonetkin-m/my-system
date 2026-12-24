@@ -512,6 +512,8 @@ function validateHookClient(hookText, hlText, ctaText){
     if (new RegExp(rules.highlight_banned_regex, 'i').test(hl)) return {ok:false, words, msg:'Не подсвечивай штамп вроде «первые оплаты»'}
     const cw = splitWords(cta).length
     if (!cta || cw > rules.cta_max_words || !cta.toLowerCase().includes(rules.cta_required_phrase) || /[«»"']|пиши|напиши|кодов|коммент|первый|\.pdf/i.test(cta)) return {ok:false, words, msg:'cta_screen: до ' + rules.cta_max_words + ' слов с «' + rules.cta_required_phrase + '», без кавычек/кодовых слов'}
+    if (rules.asterisk_banned_regex && new RegExp(rules.asterisk_banned_regex).test(h)) return {ok:false, words, msg:'Звёздочки (*) в хуке запрещены'}
+    if (rules.topic_anchor_regex && !new RegExp(rules.topic_anchor_regex, 'i').test(h)) return {ok:false, words, msg:'Укажи тему («своё дело в интернете», «работа на себя в сети»)'}
     if (!new RegExp(rules.online_anchor_regex.replaceAll('\\b', ''), 'i').test(h)) return {ok:false, words, msg:'Добавь онлайн-якорь по мастер-стандарту'}
     return {ok:true, words, msg:'OK · ' + rules.hook_min_words + '–' + rules.hook_max_words + ' слов'}
 }

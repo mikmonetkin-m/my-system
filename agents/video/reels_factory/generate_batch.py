@@ -13,8 +13,9 @@ from pathlib import Path
 from hook_queue import hooks_lock, import_candidates, load_json_list, save_json_shared
 from hook_standard import (RULES, HOOK_MIN, HOOK_MAX, CTA_MAX, CRITIC_MIN,
     DEFAULT_CTA_SCREEN, HIGHLIGHT_BANNED_RE, HOOK_FORBIDDEN_RE,
+    PREACHY_TONE_RE, VAGUE_CLICKBAIT_RE,
     validate_cta_screen, validate_hook_fields, anchor_rotation_errors,
-    money_anchor, load_master, validate_critic)
+    start_word_rotation_errors, starting_word, topic_anchor, money_anchor, load_master, validate_critic)
 
 ROOT = Path(__file__).resolve().parent
 PROMPT_HOOKS = ROOT / "prompt_hooks.md"
@@ -89,9 +90,7 @@ WATER_CLICHE_RE = (
 
 HOOK_UNCERTAIN_RE = (
     re.compile(r"\bможет\s+хватить\b", re.I),
-    re.compile(r"\bможно\s+(?:собрать|подготовить)\b", re.I),
     re.compile(r"\bможет\b", re.I),
-    re.compile(r"\bможно\b", re.I),
     re.compile(r"планируешь\s+большой\s+курс", re.I),
 )
 
@@ -108,7 +107,8 @@ HOOK_STYLE_BANS_RE = re.compile(
     r"\b(?:спрятана\s+идея|лицо\s+скрыто|гайд\s+выбирают|покажи\s+пользу|"
     r"разбер[её]м\s+(?:пример|структуру)|найд[её]шь\s+ниже|смотри\s+ниже|"
     r"что\s+ты\s+упускаешь|прячется\s+подвох|о\s+котором\s+(?:обычно\s+)?молчат|"
-    r"давай\s+проверим|перечитать\s+(?:этот\s+)?список|один\s+вопрос\s+заставит|что\s+изменится\s+за)\b",
+    r"давай\s+проверим|перечитать\s+(?:этот\s+)?список|один\s+вопрос\s+заставит|что\s+изменится\s+за|"
+    r"вот\s+почему|покажу\s+секрет|раскрою\s+секрет|предупреждаю|в\s+одном\s+деле|к\s+готовому\s+тексту)\b",
     re.I,
 )
 
@@ -259,47 +259,31 @@ def classify_money_anchor(hook: str) -> str:
 
 KSU_ARCHETYPES = [
     (
-        "Бунтарь",
+        "Конфликт желания и барьера",
         [
-            "R01 «Как же бесит / достало [X]. Вот что вместо этого»",
-            "День 6 · R12 «Главная ошибка (Ф2, R12)»",
-            "День 7 · Ф2→Ф4 «Ошибка + разворот без слива ответа»",
+            "Хочу A, но мешает барьер B — и спокойный выход без B",
+            "Усталость от одной зарплаты / найма — и безопасный запасной вариант",
         ],
     ),
     (
-        "Детектив",
+        "Разрушение мифа",
         [
-            "День 4 · R02 «Хитрый способ (R02)»",
-            "День 12 · «Никто не рассказывает об этом (Ф4)»",
+            "Думаешь, нужен барьер (блогерство / камера / жизнь напоказ)? — как работает без него",
+            "Кажется, надо сначала учить профессию? — опора на то, что уже умеешь",
         ],
     ),
     (
-        "Предсказатель",
+        "Сравнение без усложнения",
         [
-            "R09 «Платят не за [X], а за [Y] (R09)»",
-            "День 3 · R25 «Сравнение VS (Ф5, R25)»",
+            "Смотришь сложные схемы и не решаешься — есть более простой вариант",
+            "Долгий запуск сложного бизнеса VS спокойный старт без вложений",
         ],
     ),
     (
-        "Экспериментатор",
+        "Нет идей / страх старта",
         [
-            "День 11 · «Я попробовал — честный опыт без выдуманных цифр»",
-            "День 13 · R30 «До / После (R30)»",
-        ],
-    ),
-    (
-        "Учитель-рычаг",
-        [
-            "День 10 · R05/R16 «Без этого и всё равно результат»",
-            "День 14 · R17 «Если бы я начинал с нуля (R17)»",
-            "День 5 · R06 «Подборка / список (R06)»",
-        ],
-    ),
-    (
-        "Фокусник",
-        [
-            "День 8 · R10 «Предупреждаю (Ф2, R10)»",
-            "День 9 · R33 «Представь, что будет (R33)»",
+            "Хочется работать на себя, но ноль идей — готовая схема без выдумывания с нуля",
+            "Страшно ошибиться в выборе — как начать с понятного маршрута",
         ],
     ),
 ]
@@ -318,55 +302,20 @@ def validate_hook_item(item: dict, stop_patterns, mode: str, from_approved: bool
     errors.extend(validate_hook_fields(dict(item, hook_screen=hook, highlight=hi, cta_screen=cta)))
     pos_hi = hook.find(hi)
     if pos_hi == 0 or (pos_hi > 0 and len(hook[:pos_hi].split()) < 2):
-        errors.append("highlight не должен стоять в самом начале первого предложения (поставь его на контраст или вторую часть хука)")
+        errors.append("highlight не должен стоять в самом начале первого предложения (поставь его на барьер или вторую часть хука)")
     if re.match(r"^[.,!?:;—\-«»\"'\s]|[.,!?:;—\-«»\"'\s]$", hi):
         errors.append("highlight не должен содержать знаков препинания на концах")
-    hw = len(hi.split())
-    if not RULES["highlight_min_words"] <= hw <= RULES["highlight_max_words"]:
-        errors.append(f"highlight: длина по мастер-стандарту (сейчас {hw})")
-    if HIGHLIGHT_BANNED_RE.search(hi):
-        errors.append(f"запрещено подсвечивать безликий штамп в highlight («{hi}»)")
-    words = len(hook.split())
-    if not HOOK_MIN <= words <= HOOK_MAX:
-        errors.append(f"длина хука {words} слов (строго нужно {HOOK_MIN}–{HOOK_MAX} слов)")
-    m_forb = HOOK_FORBIDDEN_RE.search(hook)
-    if m_forb:
-        errors.append(f"запрещённое слово в hook_screen: «{m_forb.group(0)}»")
-    if not re.search(r"\b(?:в\s+интернете|из\s+интернета|в\s+сети|из\s+сети|онлайн)\b", hook, re.I):
-        errors.append("в hook_screen отсутствует обязательный онлайн-якорь (в интернете / в сети / из интернета / онлайн)")
-    has_masked_money = re.search(r"д\*ньг\w*|д\*нег|з\*работ\w*|з\*рабат\w*|д\*ход\w*|оплат\w*|перевод\w*", hook, re.I)
-    if not has_masked_money:
-        errors.append("в hook_screen отсутствует финансовый якорь с маскировкой (д*ньги / з*работок / д*ход / первые оплаты / переводы)")
-    m_unmasked = re.search(r"(?<![а-яё\*])(?:деньг\w*|денег|доход\w*|заработ\w*|зарабат\w*)(?![а-яё])", hook, re.I)
-    if m_unmasked:
-        errors.append(f"открытый триггер Instagram запрещён — замаскируй звёздочкой или замени на «первые оплаты»: «{m_unmasked.group(0)}»")
-    m_coach = re.search(
-        r"не\s+жди\s+уверенности|сохрани\s+три\s+шага|начни\s+с\s+малого|"
-        r"бытов\w+\s+заминк\w*|без\s+лишней\s+сцены|проверк\w*\s+иде\w*|"
-        r"собрать\s+заметки|разбор\w*\s+заметок|цифров\w+\s+продукт\w*|пока\s+ты\s+твердишь|ни\s+рубля|предложи\w*\s+(?:свою\s+)?помощь|для\s+д\*ньги|самостоятельн\w+\s+вещ\w*|погоня\s+(?:за\s+\S+\s+)?тормозит",
-        hook, re.I,
-    )
-    if m_coach:
-        errors.append(f"запрещённый коучинг/канцелярит в hook_screen: «{m_coach.group(0)}»")
-    if not cta:
-        errors.append("пустой cta_screen")
-    else:
-        cw = len(cta.split())
-        if cw > CTA_MAX:
-            errors.append(f"cta_screen слишком длинный: {cw} слов (максимум {CTA_MAX})")
-        if re.search(r"gid_miniprodukt|\.pdf\b", cta, re.I):
-            errors.append("в cta_screen запрещено упоминать .pdf или Gid_miniprodukt")
-        if re.search(r'[«»"\']|пиши|напиши|кодов|коммент|первый|сч[её]т|честно', cta, re.I):
-            errors.append("в cta_screen запрещены кодовые слова, кавычки и слово «пиши» — только отсылка к описанию")
-        if validate_cta_screen(cta):
-            errors.append("cta_screen должен быть отсылкой к описанию (содержать слово «в описании»)")
+    if from_approved:
+        return errors
+    if cta and validate_cta_screen(cta):
+        pass  # already reported by validate_hook_fields
     for pat in HOOK_UNCERTAIN_RE:
         m_u = pat.search(hook)
         if m_u:
             errors.append(f"запрещённое слово-костыль в hook_screen: «{m_u.group(0)}»")
     m_sb = HOOK_STYLE_BANS_RE.search(hook)
     if m_sb:
-        errors.append(f"запрещённый канцелярит/хвост в hook_screen: «{m_sb.group(0)}»")
+        errors.append(f"запрещённый кликбейт/штамп в hook_screen: «{m_sb.group(0)}»")
     for pat in WATER_CLICHE_RE:
         m_w = pat.search(hook)
         if m_w:
@@ -376,14 +325,18 @@ def validate_hook_item(item: dict, stop_patterns, mode: str, from_approved: bool
 
 
 def validate_hooks_batch(items: list[dict], stop_patterns, mode: str, require_reasoning: bool = False, check_stopwords: bool = False, existing_rows: list[dict] | None = None) -> dict[int, list[str]]:
-    """Validate every hook item (16-25 words, cta_screen <= 6 words, anchor rotation <= 2/15, anti-cliche highlight, duplicates)."""
+    """Validate every hook item (18-25 words, 2 sentences, no 2 questions, no *, no slang, <=2 same start words per 10)."""
     bad = {}
     seen_tails = set()
     rotation_errors = anchor_rotation_errors(items)
+    start_errors = start_word_rotation_errors(items)
     for idx, item in enumerate(items):
         errs = validate_hook_item(item, stop_patterns, mode, from_approved=False, require_reasoning=require_reasoning, check_stopwords=check_stopwords)
         hook = str(item.get("hook_screen") or item.get("hook") or "").strip()
-        errs.extend(rotation_errors.get(idx, []))
+        if idx in rotation_errors:
+            errs.extend(rotation_errors[idx])
+        if idx in start_errors:
+            errs.extend(start_errors[idx])
         if existing_rows:
             coll = find_hook_collision(hook, existing_rows)
             if coll:
@@ -420,35 +373,51 @@ def validate_caption_item(paragraphs, stop_patterns, mode: str):
         errors.append("запрещено упоминать Gid_miniprodukt.pdf или любые .pdf")
     if re.search(r"разбор\w*\s+заметок|проверк\w*\s+иде\w*|цифров\w+\s+продукт\w*|предлож\w*\s+(?:человеку\s+)?(?:свою\s+)?помощь|фриланс|консультац|выбер\w+\s+задачу|собер\w+\s+инструкци|ид[иё]\w*\s+по\s+этапам|для\s+д\*ньги|самостоятельн\w+\s+вещ\w*|погоня\s+(?:за\s+\S+\s+)?тормозит", full, re.I):
         errors.append("в описании запрещена вода про «разбор заметок», «проверку идеи» и «цифровой продукт»")
+    if "*" in full:
+        errors.append("caption: строго запрещены звёздочки (*)")
     if HOOK_FORBIDDEN_RE.search(full):
-        errors.append("caption: запрещённый словарь мастер-стандарта")
+        errors.append("caption: запрещённый инфобизовый сленг мастер-стандарта")
+    if PREACHY_TONE_RE.search(full):
+        errors.append("caption: запрещён поучительный тон")
     if re.search(RULES["solution_steps_regex"], full, re.I):
         errors.append("caption: запрещено раскрывать шаги решения")
     p15 = "\n\n".join(str(x) for x in paragraphs[:5])
     m_cap_trig = re.search(r"(?<![а-яё\*])(?:деньг\w*|денег|доход\w*|заработ\w*|зарабат\w*)(?![а-яё])", p15, re.I)
     if m_cap_trig:
-        errors.append(f"в абзацах 1–5 открытый триггер Instagram — замаскируй звёздочкой или замени на «первые оплаты»: «{m_cap_trig.group(0)}»")
+        errors.append(f"в абзацах 1–5 запрещены прямые финансовые слова («{m_cap_trig.group(0)}») — назови тему естественно без звёздочек («своё дело в интернете», «запасной вариант»)")
     errors.extend(check_text_clean(full, stop_patterns, mode, check_stopwords=False))
     return errors
 
 
 def run_codex_json(model: str, effort: str, prompt: str, schema: dict) -> dict:
-    with tempfile.TemporaryDirectory(prefix="rf_codex_", dir="/tmp") as td:
-        td_path = Path(td)
-        schema_path = td_path / "schema.json"
-        out_path = td_path / "out.json"
-        schema_path.write_text(json.dumps(schema, ensure_ascii=False, indent=2), encoding="utf-8")
-        cmd = [
-            CODEX_BIN, "exec", "--skip-git-repo-check",
-            "-C", str(td_path), "-s", "read-only",
-            "-m", model, "-c", f'model_reasoning_effort="{effort}"',
-            "--output-schema", str(schema_path),
-            "-o", str(out_path), "-",
-        ]
-        res = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=300)
-        if res.returncode != 0 or not out_path.is_file():
-            raise RuntimeError(f"Codex {model} failed rc={res.returncode}: {(res.stderr or res.stdout)[-600:]}")
-        return json.loads(out_path.read_text(encoding="utf-8"))
+    last_err = None
+    for _try in range(3):
+        with tempfile.TemporaryDirectory(prefix="rf_codex_", dir="/tmp") as td:
+            td_path = Path(td)
+            schema_path = td_path / "schema.json"
+            out_path = td_path / "out.json"
+            schema_path.write_text(json.dumps(schema, ensure_ascii=False, indent=2), encoding="utf-8")
+            cmd = [
+                CODEX_BIN, "exec", "--skip-git-repo-check",
+                "-C", str(td_path), "-s", "read-only",
+                "-m", model, "-c", f'model_reasoning_effort="{effort}"',
+                "--output-schema", str(schema_path),
+                "-o", str(out_path), "-",
+            ]
+            res = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=300)
+            if res.returncode != 0 or not out_path.is_file():
+                last_err = f"rc={res.returncode}: {(res.stderr or res.stdout)[-500:]}"
+                continue
+            raw = out_path.read_text(encoding="utf-8").strip()
+            if not raw:
+                last_err = f"empty out.json: {(res.stderr or res.stdout)[-400:]}"
+                continue
+            try:
+                return json.loads(raw)
+            except json.JSONDecodeError as exc:
+                last_err = f"bad JSON ({exc}): {raw[:200]}"
+                continue
+    raise RuntimeError(f"Codex {model} failed after 3 tries: {last_err}")
 
 
 def hooks_schema(n: int) -> dict:
@@ -559,7 +528,7 @@ def collect_recent_hooks(limit: int = 45) -> list[str]:
     return out
 
 
-SAFE_MONEY_ANCHORS = RULES["safe_money_anchors"]
+SAFE_TOPIC_ANCHORS = RULES["safe_topic_anchors"]
 
 
 def load_hook_engineering() -> str:
@@ -620,12 +589,12 @@ def critic_evaluate_hooks(hooks: list[dict], mode: str) -> dict[int, dict]:
         f"Ты — жёсткий Критик-редактор faceless Reels по стандарту HOOK_ENGINEERING.md.\n\n"
         f"{eng_rules}\n\n"
         f"Проверь каждый из {len(hooks)} хуков (режим {mode}) по 5 критериям (0, 1 или 2 балла за каждый, total = сумма 0..10):\n"
-        f"1. c1_clarity (0..2): ясность за 1 секунду (тема онлайн-д*хода и Поток А или Б видны сразу).\n"
-        f"2. c2_contrast (0..2): жёсткий перелом/контраст (Scroll-Stop), а не пресный совет.\n"
-        f"3. c3_open_loop (0..2): открытая петля — ответ НЕ слит в хуке, хочется открыть описание (leak_ok=true только если ответ НЕ слит).\n"
-        f"4. c4_kitchen_speech (0..2): живая речь «на кухне», верные русские падежи (case_ok=true только если нет кривых падежей вроде «для д*ньги»), нет злоупотребления «первые оплаты» (допустимо <= 2 раз на 15 роликов по ротации) и жаргона.\n"
-        f"5. c5_highlight_caption (0..2): оценивай ТОЛЬКО точность highlight (подсвечен именно нерв/контраст, НЕ «первые оплаты», НЕ «начать с нуля» и НЕ начало первой фразы). Поле caption на этом этапе ещё не генерировалось — не снижай за него балл и не пиши «Caption не предоставлен».\n"
-        f"Порог прохождения — {CRITIC_MIN} из 10. Ставь честные низкие баллы за малейшую воду, кривой падеж, слив интриги или слабый highlight.\n\n"
+        f"1. c1_clarity (0..2): в 1-м предложении сразу ясны тема («своё дело в интернете / работа на себя в сети / запасной вариант в интернете / работа в интернете») и конкретный барьер; все слова логически связаны.\n"
+        f"2. c2_contrast (0..2): живое напряжение («Хочу A, но мешает B» или установка «Думаешь/кажется...»), БЕЗ поучительного тона («Перестань», «Ты не ленивый», «Сольёшь год»).\n"
+        f"3. c3_open_loop (0..2): 2-е предложение спокойно зеркалит и снимает именно тот барьер, что назван в 1-м, БЕЗ двух вопросов подряд и БЕЗ туманных кликбейтов («вот почему», «покажу секрет`); ответ целиком не слит (leak_ok=true).\n"
+        f"4. c4_kitchen_speech (0..2): живая человеческая речь, верные падежи (case_ok=true), НОЛЬ звёздочек (*) и НОЛЬ инфобизового сленга («сохранёнки», «запускаются», «прогрев», «призвание», «личный бренд», «мини-продукт», «продукт», «ниша», «экспертность», «регалии», «файл», «гайд», «упаковка»).\n"
+        f"5. c5_highlight_caption (0..2): оценивай ТОЛЬКО точность highlight (2–4 слова барьера или сути, НЕ в начале 1-й фразы и НЕ штамп). Поле caption на этом этапе ещё не генерировалось — не снижай за него балл.\n"
+        f"Порог прохождения — {CRITIC_MIN} из 10. Ставь 2 балла только если критерий выполнен безупречно; при любом нарушении падежа, сленга, звёздочек или слабой логики ставь <= 1.\n\n"
         f"Кандидаты:\n{json.dumps(payload, ensure_ascii=False, indent=2)}\n\n"
         f"Верни JSON {{'items': [...]}} ровно для {len(hooks)} элементов."
     )
@@ -651,12 +620,12 @@ def critic_evaluate_reels(hooks: list[dict], captions: list[list[str]], mode: st
         f"Ты — жёсткий Критик-редактор faceless Reels по стандарту HOOK_ENGINEERING.md.\n\n"
         f"{eng_rules}\n\n"
         f"Оцени каждую полную связку (hook_screen + highlight + cta_screen + 6-абзацный caption, режим {mode}) по 5 критериям (0..2 балла, total 0..10):\n"
-        f"1. c1_clarity (0..2): ясность за 1 сек (Поток А или Б, онлайн-д*ход).\n"
-        f"2. c2_contrast (0..2): резкий контраст/стопор.\n"
-        f"3. c3_open_loop (0..2): ответ НЕ слит ни в хуке, ни в описании (leak_ok=true).\n"
-        f"4. c4_kitchen_speech (0..2): живая русская речь, верные падежи (case_ok=true), без канцелярита и штампов.\n"
-        f"5. c5_highlight_caption (0..2): точный highlight и caption строго на УСИЛЕНИЕ БОЛИ без объяснения шагов решения (caption_no_steps_ok=true только если в описании НЕТ шагов вроде «выбери/собери/иди по этапам»).\n"
-        f"Проходной порог: total >= 9, case_ok=true, leak_ok=true, caption_no_steps_ok=true.\n\n"
+        f"1. c1_clarity (0..2): ясность темы и барьера в 1-м предложении, логическая связность.\n"
+        f"2. c2_contrast (0..2): живое напряжение без поучительного тона.\n"
+        f"3. c3_open_loop (0..2): 2-е предложение спокойно снимает барьер из 1-го, без двух вопросов подряд и без слива ответа в хуке или описании (leak_ok=true).\n"
+        f"4. c4_kitchen_speech (0..2): живая русская речь, верные падежи (case_ok=true), НОЛЬ звёздочек (*) и НОЛЬ инфобизового сленга.\n"
+        f"5. c5_highlight_caption (0..2): точный highlight и 6-абзацный caption строго на узнавание ситуации и барьера БЕЗ объяснения шагов решения (caption_no_steps_ok=true).\n"
+        f"Проходной порог: total >= {CRITIC_MIN}, case_ok=true, leak_ok=true, caption_no_steps_ok=true.\n\n"
         f"Связки:\n{json.dumps(payload, ensure_ascii=False, indent=2)}\n\n"
         f"Верни JSON {{'items': [...]}} ровно для {len(hooks)} элементов."
     )
@@ -665,7 +634,6 @@ def critic_evaluate_reels(hooks: list[dict], captions: list[list[str]], mode: st
 
 
 def pick_diverse_mechanics(count: int) -> list[tuple[str, str]]:
-    """Round-robin across shuffled 6 archetypes so a 5-6 reel batch hits 5-6 distinct archetypes."""
     arch_order = list(KSU_ARCHETYPES)
     random.shuffle(arch_order)
     queues = []
@@ -702,7 +670,7 @@ def joint_reel_schema() -> dict:
 
 
 def generate_hooks(count: int, mode: str, theme: str, stop_patterns, check_stopwords: bool = False, existing_rows: list[dict] | None = None, use_dynamic_prompt: bool = True, streams_override: list[str] | None = None) -> list[dict]:
-    base_prompt = load_master() + "\n\n" + PROMPT_HOOKS.read_text(encoding="utf-8")
+    base_prompt = PROMPT_HOOKS.read_text(encoding="utf-8")
     eng_rules = load_hook_engineering()
     if existing_rows is None:
         existing_rows = (
@@ -718,7 +686,7 @@ def generate_hooks(count: int, mode: str, theme: str, stop_patterns, check_stopw
     chosen_archetypes = [a for a, _ in arch_mechs]
     chosen_mechanics = [m for _, m in arch_mechs]
 
-    anchors_pool = list(SAFE_MONEY_ANCHORS)
+    anchors_pool = list(SAFE_TOPIC_ANCHORS)
     random.shuffle(anchors_pool)
     chosen_anchors = [anchors_pool[i % len(anchors_pool)] for i in range(count)]
 
@@ -728,11 +696,11 @@ def generate_hooks(count: int, mode: str, theme: str, stop_patterns, check_stopw
         chosen_streams = ["Поток А" if i % 2 == 0 else "Поток Б" for i in range(count)]
 
     stream_desc = {
-        "Поток А": "Поток А (есть обычный опыт -> тормоз «кому это нужно, за такое не платят»)",
-        "Поток Б": "Поток Б (уверен, что идей ноль -> бесят советы «найди призвание», нужна схема на 2 ч/день)",
+        "Поток А": "Поток А (есть обычный опыт -> мешает барьер вроде блогерства, камеры или необходимости учить новую профессию)",
+        "Поток Б": "Поток Б (хочется свой запасной вариант / работу на себя в интернете -> кажется, что нет идей, страшно вложений или сложных схем)",
     }
     assignments = "\n".join(
-        f"  {i}. {mech} | {stream_desc[chosen_streams[i - 1]]} | ЯКОРЬ: «{chosen_anchors[i - 1]}»"
+        f"  {i}. {mech} | {stream_desc[chosen_streams[i - 1]]} | ЯКОРЬ В 1-М ПРЕДЛОЖЕНИИ: «{chosen_anchors[i - 1]}»"
         for i, mech in enumerate(chosen_mechanics, 1)
     )
 
@@ -740,20 +708,18 @@ def generate_hooks(count: int, mode: str, theme: str, stop_patterns, check_stopw
         f"{eng_rules}\n\n---\n\n{base_prompt}\n\n"
         f"Параметры запуска:\n"
         f"- Режим: {mode}\n"
-        f"- Нужно вернуть ровно {count} хуков СТРОГО по следующим рамкам, потокам и РАЗНЫМ денежным якорям (не более 2 раз один якорь на 15 роликов):\n"
+        f"- Нужно вернуть ровно {count} хуков СТРОГО по следующей разбивке и якорным темам:\n"
         f"{assignments}\n\n"
-        f"ПОСЛЕДНИЕ {len(recent)} ХУКОВ ИЗ ИСТОРИИ (не повторяй их тезисы и формулировки):\n"
+        f"ПОСЛЕДНИЕ {len(recent)} ХУКОВ ИЗ ИСТОРИИ (не повторяй их заходы и формулировки):\n"
         f"{recent_block}\n\n"
         f"ЖЁСТКИЕ ПРОВЕРКИ:\n"
-        f"- hook_screen: {RULES['hook_target_min']}–{RULES['hook_target_max']} слова (строго {HOOK_MIN}–{HOOK_MAX} слов), ровно 2 коротких разговорных предложения, все 3 блока Kallaway (Контекст 1с + Стопор + Незакрытая петля без слива ответа).\n"
-        f"- ЗАПРЕЩЕНО использовать слова «может», «можно», «бесплатно», «боль», «затык», «продажи», «продукт», «гайд», «файл», «ниша», «экспертность».\n"
-        f"- highlight: 2–4 слова КОНТРАСТА или БОЛИ (ЗАПРЕЩЕНО подсвечивать «первые оплаты», «для первых оплат», «обычного опыта», «начать с нуля»).\n"
-        f"- В каждом хуке используй ТОЛЬКО его назначенный якорь в верном падеже и НЕ употребляй в этом же хуке остальные слова из списка (первые оплаты / переводы / д*ньги / з*работок / д*ход).\n"
-        f"- Живая речь «на кухне» без канцелярита и редакторских штампов вроде «давай проверим», «что изменится за 2 часа», «один вопрос заставит перечитать». Вторая фраза — живой, неожиданный, конкретный поворот, после которого зритель сам открывает описание.\n"
-        f"- ЗАПРЕЩЕНЫ туманные клише-приманки: «что ты упускаешь», «прячется подвох», «о котором обычно молчат», «ищешь источник». Открытая петля должна бить в конкретный житейский парадокс.\n"
-        f"- highlight ставь НЕ ближе 3-го слова хука (лучше во 2-й половине или на слове-развороте).\n"
-        f"- БЕЗ открытых триггеров (деньги, денег, заработок, зарабатывать, доход).\n"
-        f"- cta_screen: до {CTA_MAX} слов со словом «в описании», без кодовых слов и кавычек.\n"
+        f"- hook_screen: строго 18–25 слов, ровно 2 коротких разговорных предложения примерно по 8–13 слов (не два вопроса подряд!).\n"
+        f"- 1-е предложение: живой конфликт с ясным предметом и назначенным якорем («своё дело в интернете», «работа на себя в сети», «запасной вариант в интернете», «работа в интернете»). Все слова внутри 1-го предложения логически связаны.\n"
+        f"- 2-е предложение: спокойное снятие ИМЕННО того барьера, что назван в 1-м. Без «вот почему», «покажу секрет» и без поучений («Перестань...», «Ты не ленивый...», «Сольёшь год»).\n"
+        f"- СТРОГО БЕЗ звёздочек (*) и БЕЗ инфобизового сленга («сохранёнки», «запускаются», «прогрев», «призвание», «личный бренд», «мини-продукт», «продукт», «ниша», «экспертность», «регалии», «файл», «гайд», «упаковка»).\n"
+        f"- Разные стартовые слова (не больше 2 хуков на 10 с одного и того же стартового слова).\n"
+        f"- highlight: 2–4 слова сути/барьера (НЕ в начале 1-го предложения, без знаков препинания по краям).\n"
+        f"- cta_screen: до 6 слов со словом «в описании».\n"
         f"Верни ТОЛЬКО JSON-объект {{\"items\": [...]}} ровно с {count} элементами (id 1..{count})."
     )
     raw_items = run_codex_json("gpt-6.1-sol", "medium", prompt, hooks_schema(count))["items"]
@@ -766,20 +732,20 @@ def generate_hooks(count: int, mode: str, theme: str, stop_patterns, check_stopw
             "archetype": chosen_archetypes[idx - 1],
             "angle": str(it.get("angle") or chosen_mechanics[idx - 1]).strip(),
             "stream": chosen_streams[idx - 1],
-            "money_anchor": chosen_anchors[idx - 1],
+            "topic_anchor": chosen_anchors[idx - 1],
             "hook_screen": h_text,
             "hook": h_text,
             "highlight": str(it.get("highlight") or "").strip(),
             "cta_screen": cta_text,
         })
 
-    def _rewrite_indices(bad_map: dict[int, list[str]]):
+    def _rewrite_indices(bad_map: dict[int, list[str]], effort: str = "medium"):
         bad_indices = sorted(bad_map.keys())
         fix_items_desc = []
         for b_idx in bad_indices:
             cur = hooks[b_idx]
-            taken_others = sorted({
-                classify_money_anchor(str(hooks[j].get("hook_screen") or hooks[j].get("hook") or ""))
+            other_starts = sorted({
+                starting_word(str(hooks[j].get("hook_screen") or hooks[j].get("hook") or ""))
                 for j in range(len(hooks)) if j != b_idx
             } - {""})
             fix_items_desc.append({
@@ -787,8 +753,8 @@ def generate_hooks(count: int, mode: str, theme: str, stop_patterns, check_stopw
                 "archetype": chosen_archetypes[b_idx],
                 "mechanic": chosen_mechanics[b_idx],
                 "stream": stream_desc[chosen_streams[b_idx]],
-                "required_anchor": chosen_anchors[b_idx],
-                "forbidden_other_anchors": taken_others,
+                "required_topic_anchor_in_s1": chosen_anchors[b_idx],
+                "other_start_words_in_batch": other_starts,
                 "issues": bad_map[b_idx],
                 "previous_draft": {
                     "hook_screen": cur.get("hook_screen"),
@@ -798,18 +764,17 @@ def generate_hooks(count: int, mode: str, theme: str, stop_patterns, check_stopw
             })
         fix_prompt = (
             f"{eng_rules}\n\n{base_prompt}\n\n"
-            f"Перепиши НА 10/10 ровно {len(bad_indices)} забракованных хуков (сохрани точные id из списка):\n"
+            f"Перепиши НА 10/10 ровно {len(bad_indices)} забракованных хуков (сохрани точные id):\n"
             f"{json.dumps(fix_items_desc, ensure_ascii=False, indent=2)}\n\n"
             f"ЖЁСТКИЕ ТРЕБОВАНИЯ:\n"
-            f"- {RULES['hook_target_min']}–{RULES['hook_target_max']} слова (строго {HOOK_MIN}–{HOOK_MAX}), ровно 2 коротких живых предложения «как на кухне».\n"
-            f"- ЗАПРЕЩЕНЫ слова «может», «можно», «бесплатно», «боль», «затык» и редакторские приманки («что ты упускаешь», «прячется подвох», «о котором молчат», «давай проверим», «перечитать этот список», «один вопрос заставит», «что изменится за»).\n"
-            f"- УДАР В КОНКРЕТНОЕ ПОВЕДЕНИЕ + резкий Scroll-Stop + открытая петля без слива ответа.\n"
-            f"- Для каждого id используй ТОЛЬКО его required_anchor и НЕ используй слова из forbidden_other_anchors.\n"
-            f"- highlight: 2–4 слова КОНТРАСТА/БОЛИ (НЕ в начале 1-й фразы, НЕ в первых 2 словах, НЕ «первые оплаты» и НЕ «начать с нуля»).\n"
-            f"- cta_screen: <= {CTA_MAX} слов со словом «в описании».\n"
+            f"- Ровно 2 коротких разговорных предложения, суммарно 18–25 слов (примерно 8–13 в каждом), НЕ два вопроса подряд.\n"
+            f"- 1-е предложение: живой конфликт + required_topic_anchor_in_s1; 2-е: спокойное зеркальное снятие барьера из 1-го.\n"
+            f"- БЕЗ звёздочек (*), БЕЗ сленга («сохранёнки», «запускаются», «прогрев», «призвание», «личный бренд», «продукт», «ниша», «экспертность», «регалии», «файл», «гайд», «упаковка»), БЕЗ поучительного тона и туманных кликбейтов.\n"
+            f"- Не клонируй стартовые слова из other_start_words_in_batch сверх 2 на 10.\n"
+            f"- highlight: 2–4 слова сути/барьера (НЕ в начале 1-го предложения); cta_screen: <= 6 слов с «в описании».\n"
             f"Верни JSON-объект {{\"items\": [...]}} ровно из {len(bad_indices)} элементов."
         )
-        rewritten = run_codex_json("gpt-6.1-sol", "medium", fix_prompt, hooks_schema(len(bad_indices)))["items"]
+        rewritten = run_codex_json("gpt-6.1-sol", effort, fix_prompt, hooks_schema(len(bad_indices)))["items"]
         rew_by_id = {int(it["id"]): it for it in rewritten}
         for pos, b_idx in enumerate(bad_indices):
             fixed = rew_by_id.get(b_idx + 1) or rewritten[pos]
@@ -820,14 +785,13 @@ def generate_hooks(count: int, mode: str, theme: str, stop_patterns, check_stopw
                 "archetype": chosen_archetypes[b_idx],
                 "angle": str(fixed.get("angle") or chosen_mechanics[b_idx]).strip(),
                 "stream": chosen_streams[b_idx],
-                "money_anchor": chosen_anchors[b_idx],
+                "topic_anchor": chosen_anchors[b_idx],
                 "hook_screen": h_text,
                 "hook": h_text,
                 "highlight": str(fixed.get("highlight") or "").strip(),
                 "cta_screen": cta_text,
             }
 
-    # Pass 1: fast structural/regex convergence + Pass 2: strict Critic filter (>= 9/10, case_ok, leak_ok)
     for _cround in range(5):
         for _reg in range(4):
             bad = validate_hooks_batch(hooks, stop_patterns, mode, require_reasoning=False, check_stopwords=check_stopwords, existing_rows=existing_rows)
@@ -843,18 +807,17 @@ def generate_hooks(count: int, mode: str, theme: str, stop_patterns, check_stopw
             cr = critic_map.get(idx, {})
             h["critic_score"] = int(cr.get("total", 0))
             h["critic_breakdown"] = cr
-            if validate_critic(cr, with_caption="caption_no_steps_ok" in cr) or h["critic_score"] < CRITIC_MIN or not cr.get("case_ok", True) or not cr.get("leak_ok", True):
+            if validate_critic(cr, with_caption=False):
                 critic_bad[idx] = [f"Critic {h['critic_score']}/10 (case_ok={cr.get('case_ok')}, leak_ok={cr.get('leak_ok')}): {cr.get('issues', '')}"]
         if not critic_bad:
             return hooks
-        _rewrite_indices(critic_bad)
+        _rewrite_indices(critic_bad, effort=("high" if _cround >= 3 else "medium"))
 
     for _reg in range(3):
         bad = validate_hooks_batch(hooks, stop_patterns, mode, require_reasoning=False, check_stopwords=check_stopwords, existing_rows=existing_rows)
         if not bad:
             break
         _rewrite_indices(bad)
-
     leftover = validate_hooks_batch(hooks, stop_patterns, mode, require_reasoning=False, check_stopwords=check_stopwords, existing_rows=existing_rows)
     if leftover:
         raise RuntimeError(f"Hooks batch failed validation after Critic loop: {leftover}")
@@ -864,15 +827,15 @@ def generate_hooks(count: int, mode: str, theme: str, stop_patterns, check_stopw
         cr = final_critic.get(idx, {})
         h["critic_score"] = int(cr.get("total", 0))
         h["critic_breakdown"] = cr
-        if validate_critic(cr, with_caption="caption_no_steps_ok" in cr) or h["critic_score"] < CRITIC_MIN or not cr.get("case_ok", True) or not cr.get("leak_ok", True):
+        if validate_critic(cr, with_caption=False):
             failed_critic[idx] = cr
     if failed_critic:
-        raise RuntimeError(f"Hooks batch did not reach Critic >= 9/10: {failed_critic}")
+        raise RuntimeError(f"Hooks batch did not reach Critic >= {CRITIC_MIN}/10: {failed_critic}")
     return hooks
 
 
 def generate_captions(hooks: list, mode: str, theme: str, stop_patterns, existing_rows: list[dict] | None = None):
-    base_prompt = load_master() + "\n\n" + PROMPT_CAPTIONS.read_text(encoding="utf-8")
+    base_prompt = PROMPT_CAPTIONS.read_text(encoding="utf-8")
     hooks_prompt = PROMPT_HOOKS.read_text(encoding="utf-8")
     eng_rules = load_hook_engineering()
     if existing_rows is None:
@@ -890,10 +853,9 @@ def generate_captions(hooks: list, mode: str, theme: str, stop_patterns, existin
         f"{eng_rules}\n\n---\n\n{base_prompt}\n\n"
         f"Параметры запуска:\n- Режим: {mode}\n- Тема/фокус: {theme}\n"
         f"- Список хуков ({len(hooks)} шт.):\n{hooks_json}\n\n"
-        f"ЖЁСТКО: строго 6 абзацев через \n\n ('1. ' .. '5. ' и 6-й БЕЗ цифры с 'ПЕРВЫЙ'). "
-        f"БЕЗ Gid_miniprodukt.pdf и БЕЗ любых .pdf — в 6-м абзаце пиши: 'Напиши «ПЕРВЫЙ» в комментариях — отправлю пошаговую схему запуска в личные сообщения.' "
-        f"БЕЗ открытых триггеров (деньги, денег, заработок, зарабатывать, доход — в абзацах 1–5 пиши д*ньги, з*работок, д*ход, первые оплаты из интернета, переводы). "
-        f"ТОЛЬКО УСИЛЕНИЕ БОЛИ, НОЛЬ ШАГОВ РЕШЕНИЯ! Запрещены «выбери задачу», «собери инструкцию», «иди по этапам».\n"
+        f"ЖЁСТКО: строго 6 абзацев через \\n\\n ('1. ' .. '5. ' и 6-й БЕЗ цифры: {RULES['caption_cta']}). "
+        f"СТРОГО БЕЗ звёздочек (*) и БЕЗ открытых финансовых слов (деньги, денег, заработок, зарабатывать, доход — используй живые обозначения вроде «своё дело в интернете», «работа на себя», «запасной вариант», «одна зарплата»). "
+        f"БЕЗ инфобизового сленга и БЕЗ шагов решения.\n"
         f"Верни JSON-объект {{\"items\": [{{\"id\": 1, \"caption\": \"...\"}}]}} ровно для всех {len(hooks)} хуков."
     )
     items = run_codex_json("gpt-6-luna", "medium", prompt, captions_schema(len(hooks)))["items"]
@@ -910,9 +872,8 @@ def generate_captions(hooks: list, mode: str, theme: str, stop_patterns, existin
                 f"{eng_rules}\n\n{base_prompt}\n\n"
                 f"Перегенерируй ТОЛЬКО 1 описание (id={idx}) для хука:\n"
                 f"{json.dumps({'id': idx, 'stream': h.get('stream', 'Поток А'), 'hook_screen': h.get('hook_screen') or h['hook']}, ensure_ascii=False)}\n"
-                f"Режим: {mode}. Тема: {theme}.\n"
                 f"Ошибки валидатора: {'; '.join(errs)}.\n"
-                f"Строго 6 абзацев через \n\n ('1. ' .. '5. ' и 6-й фиксированный с 'ПЕРВЫЙ'), ТОЛЬКО усиление боли без шагов, без открытых триггеров и без .pdf.\n"
+                f"Строго 6 абзацев через \\n\\n, БЕЗ звёздочек (*), БЕЗ шагов решения, БЕЗ сленга и БЕЗ прямых слов деньги/заработок/доход, 6-й абзац дословно: {RULES['caption_cta']}\n"
                 f"Верни JSON-объект {{\"items\": [{{\"id\": {idx}, \"caption\": \"...\"}}]}}."
             )
             fixed = run_codex_json("gpt-6-luna", "medium", fix_prompt, captions_schema(1))["items"][0]
@@ -922,7 +883,6 @@ def generate_captions(hooks: list, mode: str, theme: str, stop_patterns, existin
             raise RuntimeError(f"Caption {idx} failed validation after retries: {errs}")
         result.append(paras)
 
-    # Pass 2: Full-reel Critic check (hook + highlight + caption), allowing joint rewrite until >= 9/10
     for _cround in range(3):
         cmap = critic_evaluate_reels(hooks, result, mode)
         to_fix = []
@@ -930,7 +890,7 @@ def generate_captions(hooks: list, mode: str, theme: str, stop_patterns, existin
             cr = cmap.get(idx, {})
             h["critic_score"] = int(cr.get("total", 0))
             h["critic_breakdown"] = cr
-            if validate_critic(cr, with_caption="caption_no_steps_ok" in cr) or h["critic_score"] < CRITIC_MIN or not cr.get("caption_no_steps_ok", True) or not cr.get("case_ok", True) or not cr.get("leak_ok", True):
+            if validate_critic(cr, with_caption=True):
                 to_fix.append((idx, cr))
         if not to_fix:
             return result
@@ -947,21 +907,13 @@ def generate_captions(hooks: list, mode: str, theme: str, stop_patterns, existin
             )
             if hook_weak:
                 cur_caption = "\n\n".join(result[idx])
-                taken_others_j = sorted({
-                    classify_money_anchor(str(hooks[j].get("hook_screen") or hooks[j].get("hook") or ""))
-                    for j in range(len(hooks)) if j != idx
-                } - {""})
-                taken_j_str = ", ".join(taken_others_j) if taken_others_j else "нет"
                 joint_prompt = (
                     f"{eng_rules}\n\n{hooks_prompt}\n\n{base_prompt}\n\n"
-                    f"Критик забраковал связку id={idx + 1} ({h.get('angle', '')}, {h.get('stream', '')}, ЯКОРЬ: «{h.get('money_anchor', '')}»).\n"
-                    f"Оценка Критика: {cr.get('total')}/10 | case_ok={cr.get('case_ok')} | leak_ok={cr.get('leak_ok')} | caption_no_steps_ok={cr.get('caption_no_steps_ok')}.\n"
-                    f"Замечание Критика: {cr.get('issues', '')}\n"
+                    f"Критик забраковал связку id={idx + 1} ({h.get('angle', '')}, {h.get('stream', '')}).\n"
+                    f"Оценка: {cr.get('total')}/10 | case_ok={cr.get('case_ok')} | leak_ok={cr.get('leak_ok')} | caption_no_steps_ok={cr.get('caption_no_steps_ok')}.\n"
+                    f"Замечание: {cr.get('issues', '')}\n"
                     f"Текущая связка:\n{json.dumps({'hook_screen': h.get('hook_screen'), 'highlight': h.get('highlight'), 'cta_screen': h.get('cta_screen'), 'caption': cur_caption}, ensure_ascii=False, indent=2)}\n\n"
-                    f"Перепиши всю связку id={idx + 1} на 10/10:\n"
-                    f"- hook_screen: {RULES['hook_target_min']}–{RULES['hook_target_max']} слова (строго {HOOK_MIN}–{HOOK_MAX}), ровно 2 коротких разговорных предложения, используй ТОЛЬКО якорь «{h.get('money_anchor', '')}» в верном падеже (ЗАПРЕЩЕНЫ занятые в других хуках якоря: {taken_j_str}), БЕЗ «может/можно», БЕЗ слива ответа.\n"
-                    f"- highlight: 2–4 слова КОНТРАСТА/БОЛИ (НЕ «первые оплаты», НЕ «начать с нуля»).\n"
-                    f"- caption: 6 абзацев строго на УСИЛЕНИЕ БОЛИ, НОЛЬ шагов решения, без .pdf и открытых триггеров.\n"
+                    f"Перепиши связку id={idx + 1} на 10/10 строго по HOOK_ENGINEERING.md (без звёздочек *, без сленга, 18–25 слов, 2 предложения, 6 абзацев).\n"
                     f"Верни JSON-объект c ключами id, angle, hook_screen, highlight, cta_screen, caption."
                 )
                 for _attempt in range(2):
@@ -982,15 +934,15 @@ def generate_captions(hooks: list, mode: str, theme: str, stop_patterns, existin
                         hooks[idx] = cand_hooks[idx]
                         result[idx] = paras
                         break
-                    joint_prompt += f"\nОшибки валидатора при прошлой попытке: {h_errs.get(idx, []) + c_errs}. Исправь!"
+                    joint_prompt += f"\nОшибки валидатора: {h_errs.get(idx, []) + c_errs}. Исправь!"
             else:
                 fix_prompt = (
                     f"{eng_rules}\n\n{base_prompt}\n\n"
                     f"Перепиши 6-абзацное описание (id={idx + 1}) под хук:\n"
                     f"{json.dumps({'id': idx + 1, 'stream': h.get('stream', 'Поток А'), 'hook_screen': h.get('hook_screen') or h['hook']}, ensure_ascii=False)}\n"
-                    f"Оценка Критика была {cr.get('total')}/10 (caption_no_steps_ok={cr.get('caption_no_steps_ok')}, leak_ok={cr.get('leak_ok')}, case_ok={cr.get('case_ok')}).\n"
-                    f"Замечание Критика: {cr.get('issues', '')}\n"
-                    f"Убери малейшие шаги решения, усиль боль и узнавание бытовой сцены, соблюди маскировку триггеров и фиксированный 6-й абзац.\n"
+                    f"Оценка: {cr.get('total')}/10 (caption_no_steps_ok={cr.get('caption_no_steps_ok')}, leak_ok={cr.get('leak_ok')}).\n"
+                    f"Замечание: {cr.get('issues', '')}\n"
+                    f"Убери малейшие шаги решения, звёздочки (*) и сленг; 6-й абзац дословно: {RULES['caption_cta']}\n"
                     f"Верни JSON-объект {{\"items\": [{{\"id\": {idx + 1}, \"caption\": \"...\"}}]}}."
                 )
                 fixed = run_codex_json(fix_model, "medium", fix_prompt, captions_schema(1))["items"][0]
@@ -999,17 +951,16 @@ def generate_captions(hooks: list, mode: str, theme: str, stop_patterns, existin
                 if not errs:
                     result[idx] = paras
 
-    # Final verification pass so < 9/10 never escapes
     final_cmap = critic_evaluate_reels(hooks, result, mode)
     failed_reels = {}
     for idx, h in enumerate(hooks):
         cr = final_cmap.get(idx, {})
         h["critic_score"] = int(cr.get("total", 0))
         h["critic_breakdown"] = cr
-        if validate_critic(cr, with_caption="caption_no_steps_ok" in cr) or h["critic_score"] < CRITIC_MIN or not cr.get("caption_no_steps_ok", True) or not cr.get("case_ok", True) or not cr.get("leak_ok", True):
+        if validate_critic(cr, with_caption=True):
             failed_reels[idx] = cr
     if failed_reels:
-        raise RuntimeError(f"Reels did not reach Critic >= 9/10 after joint rewrite: {failed_reels}")
+        raise RuntimeError(f"Reels did not reach Critic >= {CRITIC_MIN}/10 after joint rewrite: {failed_reels}")
     return result
 
 def load_and_validate_batch(batch_path: Path, default_mode: str, stop_patterns) -> dict:

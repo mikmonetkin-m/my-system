@@ -11,7 +11,7 @@ from pathlib import Path
 
 from hook_standard import (
     DEFAULT_CTA_SCREEN, HIGHLIGHT_BANNED_RE, HOOK_FORBIDDEN_RE,
-    validate_cta_screen, validate_hook_fields, anchor_rotation_errors,
+    validate_cta_screen, validate_hook_fields, anchor_rotation_errors, start_word_rotation_errors,
 )
 
 
@@ -87,6 +87,8 @@ def import_candidates(directory: Path, items: list) -> list[dict]:
             if validate_hook_fields(normalized):
                 continue
             if anchor_rotation_errors(added + [normalized]).get(len(added)):
+                continue
+            if start_word_rotation_errors(added + [normalized]).get(len(added)):
                 continue
             try:
                 hook.encode("utf-8")

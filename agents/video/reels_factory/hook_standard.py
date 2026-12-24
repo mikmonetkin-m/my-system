@@ -6,8 +6,10 @@ from pathlib import Path
 
 MASTER_PATH = Path(os.environ.get("HOOK_ENGINEERING_PATH", "/root/Claude/shared-skills/huki/HOOK_ENGINEERING.md"))
 
+
 def load_master():
     return MASTER_PATH.read_text(encoding="utf-8")
+
 
 match = re.search(r"```json hook-contract\s*\n(.*?)\n```", load_master(), re.S)
 if not match:
@@ -20,6 +22,12 @@ CRITIC_MIN = RULES["critic_min_score"]
 DEFAULT_CTA_SCREEN = RULES["default_cta"]
 HIGHLIGHT_BANNED_RE = re.compile(RULES["highlight_banned_regex"], re.I)
 HOOK_FORBIDDEN_RE = re.compile(RULES["forbidden_regex"], re.I)
+PREACHY_TONE_RE = re.compile(RULES["preachy_tone_regex"], re.I)
+VAGUE_CLICKBAIT_RE = re.compile(RULES["vague_clickbait_regex"], re.I)
+
+
+def split_sentences_with_punct(text):
+    return [s.strip() for s in re.findall(r"[^.!?]+[.!?]?", text.strip()) if re.search(r"[а-яёa-z0-9]", s, re.I)]
 
 
 def sentence_count(text):
@@ -36,6 +44,8 @@ def validate_cta_screen(cta):
         return "cta_screen: запрещены кодовые слова, кавычки, «пиши» и .pdf"
     if HOOK_FORBIDDEN_RE.search(cta):
         return "cta_screen: запрещённый словарь"
+    if "*" in cta:
+        return "cta_screen: запрещены звёздочки"
     return None
 
 
@@ -46,16 +56,29 @@ def validate_hook_fields(item):
     errors = []
     if not HOOK_MIN <= len(hook.split()) <= HOOK_MAX:
         errors.append(f"hook_screen: требуется {HOOK_MIN}–{HOOK_MAX} слов")
-    if sentence_count(hook) != RULES["hook_sentences"]:
-        errors.append("hook_screen: нужны две короткие разговорные фразы")
-    if not re.search(RULES["online_anchor_regex"], hook, re.I):
-        errors.append("hook_screen: нет онлайн-якоря")
-    if not re.search(RULES["financial_anchor_regex"], hook, re.I):
-        errors.append("hook_screen: нет финансового якоря")
+    sents = split_sentences_with_punct(hook)
+    if len(sents) != RULES["hook_sentences"] or sentence_count(hook) != RULES["hook_sentences"]:
+        errors.append("hook_screen: нужны ровно два коротких разговорных предложения")
+    else:
+        min_sw = RULES.get("hook_sentence_min_words", 5)
+        if any(len(s.split()) < min_sw for s in sents):
+            errors.append(f"hook_screen: каждое предложение должно быть минимум {min_sw} слов")
+        if sents[0].endswith("?") and sents[1].endswith("?"):
+            errors.append("hook_screen: запрещены два вопроса подряд")
+        if not re.search(RULES["s1_context_regex"], sents[0], re.I):
+            errors.append("hook_screen: в 1-м предложении нужен ясный онлайн-контекст («своё дело в интернете», «работа на себя в сети», «работа в интернете»)")
+    if "*" in hook:
+        errors.append("hook_screen: запрещены звёздочки (*)")
+    if not re.search(RULES["topic_anchor_regex"], hook, re.I):
+        errors.append("hook_screen: отсутствует тема («своё дело в интернете», «работа на себя в сети», «запасной вариант в интернете», «работа в интернете»)")
     if re.search(RULES["unmasked_money_regex"], hook, re.I):
-        errors.append("hook_screen: открытый финансовый триггер")
+        errors.append("hook_screen: запрещены прямые слова деньги/доход/заработок — назови тему естественно («своё дело в интернете»)")
     if HOOK_FORBIDDEN_RE.search(hook):
-        errors.append("hook_screen: запрещённый словарь")
+        errors.append("hook_screen: запрещённый инфобизовый сленг")
+    if PREACHY_TONE_RE.search(hook):
+        errors.append("hook_screen: запрещён поучительный тон")
+    if VAGUE_CLICKBAIT_RE.search(hook):
+        errors.append("hook_screen: запрещён туманный кликбейт")
     if not hi or hook.count(hi) != 1 or hook.startswith(hi):
         errors.append("highlight: требуется одно вхождение вне начала хука")
     if not RULES["highlight_min_words"] <= len(hi.split()) <= RULES["highlight_max_words"]:
@@ -68,27 +91,51 @@ def validate_hook_fields(item):
     return errors
 
 
-def money_anchor(text):
+def topic_anchor(text):
     normalized = " ".join(text.casefold().split())
-    # Count concrete expressions, not whole money-word families.
-    for anchor in sorted(RULES["safe_money_anchors"], key=len, reverse=True):
+    for anchor in sorted(RULES["safe_topic_anchors"], key=len, reverse=True):
         if anchor.casefold() in normalized:
             return anchor.casefold()
-    m = re.search(RULES["financial_anchor_regex"], normalized, re.I)
-    online = re.search(RULES["online_anchor_regex"], normalized, re.I)
-    return (m.group(0) + " " + online.group(0)) if m and online else ""
+    m = re.search(RULES["topic_anchor_regex"], normalized, re.I)
+    return m.group(0).casefold() if m else ""
+
+
+def money_anchor(text):
+    return topic_anchor(text)
+
+
+def starting_word(text):
+    m = re.search(r"[а-яёa-z0-9]+", str(text or "").casefold())
+    return m.group(0) if m else ""
 
 
 def anchor_rotation_errors(items):
     errors = {}
+    win = RULES["anchor_window"]
+    max_r = RULES["anchor_max_repeats"]
     for idx, row in enumerate(items):
-        key = money_anchor(str(row.get("hook_screen") or row.get("hook") or ""))
+        key = topic_anchor(str(row.get("hook_screen") or row.get("hook") or ""))
         if not key:
             continue
-        start = max(0, idx - RULES["anchor_window"] + 1)
-        count = sum(money_anchor(str(r.get("hook_screen") or r.get("hook") or "")) == key for r in items[start:idx + 1])
-        if count > RULES["anchor_max_repeats"]:
-            errors[idx] = [f"финансовый якорь «{key}» повторён чаще лимита мастера"]
+        start = max(0, idx - win + 1)
+        count = sum(topic_anchor(str(r.get("hook_screen") or r.get("hook") or "")) == key for r in items[start:idx + 1])
+        if count > max_r:
+            errors[idx] = [f"якорь темы «{key}» повторён чаще лимита ({max_r} на {win} хуков)"]
+    return errors
+
+
+def start_word_rotation_errors(items):
+    errors = {}
+    win = RULES.get("start_word_window", 10)
+    max_r = RULES.get("start_word_max_repeats", 2)
+    for idx, row in enumerate(items):
+        w = starting_word(str(row.get("hook_screen") or row.get("hook") or ""))
+        if not w:
+            continue
+        start = max(0, idx - win + 1)
+        count = sum(starting_word(str(r.get("hook_screen") or r.get("hook") or "")) == w for r in items[start:idx + 1])
+        if count > max_r:
+            errors[idx] = [f"клонированное начало «{w}» (максимум {max_r} на {win} хуков)"]
     return errors
 
 
