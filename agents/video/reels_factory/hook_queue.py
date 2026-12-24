@@ -106,7 +106,7 @@ def import_candidates(directory: Path, items: list) -> list[dict]:
                 "cta_screen": cta,
                 "created_at": created_at,
             }
-            for opt in ("angle", "stream"):
+            for opt in ("angle", "stream", "cluster"):
                 if isinstance(item.get(opt), str) and item[opt].strip():
                     row[opt] = item[opt].strip()
             added.append(row)

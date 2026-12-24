@@ -24,6 +24,7 @@ HIGHLIGHT_BANNED_RE = re.compile(RULES["highlight_banned_regex"], re.I)
 HOOK_FORBIDDEN_RE = re.compile(RULES["forbidden_regex"], re.I)
 PREACHY_TONE_RE = re.compile(RULES["preachy_tone_regex"], re.I)
 VAGUE_CLICKBAIT_RE = re.compile(RULES["vague_clickbait_regex"], re.I)
+CLUSTER3_MONEY_LEAK_RE = re.compile(RULES["cluster3_money_leak_regex"], re.I)
 
 
 def split_sentences_with_punct(text):
@@ -49,30 +50,52 @@ def validate_cta_screen(cta):
     return None
 
 
+def validate_caption_cta(p6: str) -> str | None:
+    p6 = str(p6 or "").strip()
+    if re.match(r"^\d", p6):
+        return "6-й абзац должен быть без номера"
+    if "*" in p6:
+        return "в 6-м абзаце запрещены звёздочки (*)"
+    if re.search(r"gid_miniprodukt|\.pdf(?![а-яё])", p6, re.I):
+        return "в 6-м абзаце запрещено упоминать .pdf или Gid_miniprodukt"
+    prefix = RULES["caption_cta_prefix"]
+    if not p6.startswith(prefix) or len(p6) <= len(prefix) + 3:
+        return f"6-й абзац должен начинаться с «{prefix} ...» и содержать адаптированный хвост"
+    tail = p6[len(prefix):].strip()
+    if HOOK_FORBIDDEN_RE.search(tail):
+        return "в хвосте 6-го абзаца запрещённый инфобизовый сленг"
+    return None
+
+
 def validate_hook_fields(item):
     hook = str(item.get("hook_screen") or item.get("hook") or "").strip()
     hi = str(item.get("highlight") or "").strip()
     cta = str(item.get("cta_screen") or "").strip()
+    cluster = str(item.get("cluster") or item.get("stream") or "").strip()
     errors = []
     if not HOOK_MIN <= len(hook.split()) <= HOOK_MAX:
-        errors.append(f"hook_screen: требуется {HOOK_MIN}–{HOOK_MAX} слов")
+        errors.append(f"hook_screen: требуется {HOOK_MIN}–{HOOK_MAX} слов (сейчас {len(hook.split())})")
     sents = split_sentences_with_punct(hook)
     if len(sents) != RULES["hook_sentences"] or sentence_count(hook) != RULES["hook_sentences"]:
         errors.append("hook_screen: нужны ровно два коротких разговорных предложения")
     else:
-        min_sw = RULES.get("hook_sentence_min_words", 5)
+        min_sw = RULES.get("hook_sentence_min_words", 4)
         if any(len(s.split()) < min_sw for s in sents):
             errors.append(f"hook_screen: каждое предложение должно быть минимум {min_sw} слов")
         if sents[0].endswith("?") and sents[1].endswith("?"):
             errors.append("hook_screen: запрещены два вопроса подряд")
         if not re.search(RULES["s1_context_regex"], sents[0], re.I):
-            errors.append("hook_screen: в 1-м предложении нужен ясный онлайн-контекст («своё дело в интернете», «работа на себя в сети», «работа в интернете»)")
+            errors.append("hook_screen: в 1-м предложении нужен чёткий предмет разговора по одному из 4 кластеров")
     if "*" in hook:
         errors.append("hook_screen: запрещены звёздочки (*)")
-    if not re.search(RULES["topic_anchor_regex"], hook, re.I):
-        errors.append("hook_screen: отсутствует тема («своё дело в интернете», «работа на себя в сети», «запасной вариант в интернете», «работа в интернете»)")
+    if not re.search(RULES["cluster_context_regex"], hook, re.I):
+        errors.append("hook_screen: отсутствует тема из 4 кластеров")
     if re.search(RULES["unmasked_money_regex"], hook, re.I):
-        errors.append("hook_screen: запрещены прямые слова деньги/доход/заработок — назови тему естественно («своё дело в интернете»)")
+        errors.append("hook_screen: запрещены прямые слова деньги/доход/заработок")
+    if "кластер 3" in cluster.lower():
+        m_c3 = CLUSTER3_MONEY_LEAK_RE.search(hook)
+        if m_c3:
+            errors.append(f"Кластер 3: запрещено приплетать заработок/клиентов/бизнес («{m_c3.group(0)}»)")
     if HOOK_FORBIDDEN_RE.search(hook):
         errors.append("hook_screen: запрещённый инфобизовый сленг")
     if PREACHY_TONE_RE.search(hook):
@@ -96,7 +119,7 @@ def topic_anchor(text):
     for anchor in sorted(RULES["safe_topic_anchors"], key=len, reverse=True):
         if anchor.casefold() in normalized:
             return anchor.casefold()
-    m = re.search(RULES["topic_anchor_regex"], normalized, re.I)
+    m = re.search(RULES["cluster_context_regex"], normalized, re.I)
     return m.group(0).casefold() if m else ""
 
 
